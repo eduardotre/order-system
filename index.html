@@ -532,9 +532,8 @@ $("saveBtn").onclick = async () => {
   if (error) return $("formErr").textContent = error.message;
   const { data: o } = await sb.from("orders").select("order_no").eq("id", data).single();
   toast(editing ? `Order #${o?.order_no} updated` : `Order #${o?.order_no} saved`);
-  const wasEditing = !!editing;
   resetForm();
-  if (wasEditing) openOrder(data);
+  openOrder(data);
 };
 
 // ---------------------------------------------------------------- list + filters
