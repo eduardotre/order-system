@@ -46,6 +46,11 @@
   .audit-entry { border-left:3px solid var(--line); padding:4px 10px; margin:6px 0; font-size:13px; }
   .audit-entry code { font-size:12px; background:#f1f3f6; padding:1px 4px; border-radius:4px; }
   .scroll { overflow-x:auto; }
+  #skuMenu { position:absolute; z-index:30; background:#fff; border:1px solid #c9ced8; border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.12); max-height:320px; overflow-y:auto; min-width:420px; }
+  #skuMenu div { padding:6px 10px; cursor:pointer; font-size:13px; white-space:nowrap; }
+  #skuMenu div b { display:inline-block; min-width:150px; }
+  #skuMenu div.on, #skuMenu div:hover { background:#e8effc; }
+  #skuMenu .none { color:var(--muted); cursor:default; }
   #printSheet { display:none; }
   @media print {
     body { background:#fff; }
@@ -253,7 +258,7 @@
   </main>
 </div>
 <div id="toast"></div>
-<datalist id="productList"></datalist>
+<div id="skuMenu" class="hidden"></div>
 <div id="printSheet"></div>
 
 <script>
@@ -315,14 +320,15 @@ $("logoutBtn").onclick = async () => { await sb.auth.signOut(); location.reload(
 
 // ---------------------------------------------------------------- product catalog
 const productsByCode = {};
+const productsByUpper = new Map();
+let productIndex = [];
 const productLabel = (code, name) => `${code} — ${name ?? productsByCode[code]?.name ?? ""}`;
 function codeFromLabel(text) {
   if (!text) return null;
   const code = text.split(" — ")[0].trim();
   if (productsByCode[code]) return code;
   const up = text.trim().toUpperCase();
-  const hit = Object.values(productsByCode).find(p => p.code.toUpperCase() === up || p.name.toUpperCase() === up);
-  return hit ? hit.code : null;
+  return productsByUpper.get(up) || null;
 }
 async function loadProducts() {
   const all = [];
@@ -333,7 +339,8 @@ async function loadProducts() {
     if (data.length < 1000) break;
   }
   all.forEach(p => productsByCode[p.code] = p);
-  $("productList").innerHTML = all.map(p => `<option value="${esc(p.code)}" label="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+  productIndex = all.map(p => ({ p, c: p.code.toUpperCase(), n: p.name.toUpperCase() }));
+  productIndex.forEach(x => productsByUpper.set(x.c, x.p.code));
   if ($("pCount")) $("pCount").textContent = `${all.length} products loaded`;
   $("noProducts").classList.toggle("hidden", all.length > 0);
 }
@@ -366,7 +373,7 @@ function lineRow(l = {}) {
   tr.dataset.id = l.id || "";
   tr.innerHTML = `
     <td class="muted ln"></td>
-    <td class="c-sku"><input class="product" list="productList" placeholder="SKU" autocomplete="off" value="${esc(l.product_code || "")}"></td>
+    <td class="c-sku"><input class="product" placeholder="SKU" autocomplete="off" spellcheck="false" value="${esc(l.product_code || "")}"></td>
     <td class="c-desc desc">${esc(l.product_code ? (productsByCode[l.product_code]?.name ?? l.product) : (l.product ? l.product + " (re-pick SKU)" : ""))}</td>
     <td class="c-qty"><input class="quantity" type="number" step="any" min="0" inputmode="decimal" placeholder="Qty" value="${l.quantity ?? ""}" style="text-align:right"></td>
     <td class="c-unit"><select class="unit">${["KGS","PIEZAS"].map(u => `<option${(l.unit || "PIEZAS") === u ? " selected" : ""}>${u}</option>`).join("")}</select></td>
@@ -376,18 +383,79 @@ function lineRow(l = {}) {
   tr.querySelector("button").onclick = () => { tr.remove(); if (!$("linesBody").children.length) $("linesBody").appendChild(lineRow()); recalc(); };
   tr.querySelectorAll("input, select").forEach(i => i.oninput = recalc);
   const skuIn = tr.querySelector(".product");
-  skuIn.addEventListener("input", () => {
+  const setDesc = () => {
     const code = codeFromLabel(skuIn.value);
     if (code && skuIn.value !== code) skuIn.value = code;
     tr.querySelector(".desc").textContent = code ? productsByCode[code].name : (skuIn.value ? "Not in product list" : "");
     tr.querySelector(".desc").style.color = code || !skuIn.value ? "" : "var(--bad)";
-  });
+  };
+  skuIn.addEventListener("input", () => { setDesc(); skuSearch(skuIn); });
+  skuIn.addEventListener("focus", () => skuSearch(skuIn));
+  skuIn.addEventListener("blur", () => setTimeout(() => { if (sku.input === skuIn) skuClose(); setDesc(); }, 150));
+  skuIn.addEventListener("keydown", (e) => skuKey(e, skuIn));
+  skuIn._setDesc = setDesc;
   // Enter in the price field of the last line adds a new line
   tr.querySelector(".unit_price").onkeydown = (e) => {
     if (e.key === "Enter") { e.preventDefault(); if (tr === $("linesBody").lastElementChild) addLine(); }
   };
   return tr;
 }
+// ---- lightweight SKU search menu (replaces native datalist, which lags with 1,300+ options)
+const sku = { input: null, items: [], idx: 0, timer: null };
+function skuSearch(input) {
+  clearTimeout(sku.timer);
+  sku.timer = setTimeout(() => {
+    const q = input.value.trim().toUpperCase();
+    sku.input = input;
+    if (!q) return skuClose();
+    const words = q.split(/\s+/);
+    const starts = [], rest = [];
+    for (const x of productIndex) {
+      if (x.c.startsWith(q)) starts.push(x.p);
+      else if (words.every(w => x.c.includes(w) || x.n.includes(w))) rest.push(x.p);
+      if (starts.length >= 40) break;
+    }
+    starts.sort((a, b) => (a.code.toUpperCase() === q ? -1 : 0) - (b.code.toUpperCase() === q ? -1 : 0) || a.code.length - b.code.length);
+    sku.items = starts.concat(rest).slice(0, 40);
+    sku.idx = 0;
+    const m = $("skuMenu");
+    m.innerHTML = sku.items.length
+      ? sku.items.map((p, i) => `<div data-i="${i}" class="${i === 0 ? "on" : ""}"><b>${esc(p.code)}</b>${esc(p.name)}</div>`).join("")
+      : '<div class="none">No matching SKU</div>';
+    const rc = input.getBoundingClientRect();
+    m.style.left = (rc.left + window.scrollX) + "px";
+    m.style.top = (rc.bottom + window.scrollY + 2) + "px";
+    m.classList.remove("hidden");
+  }, 80);
+}
+function skuClose() { $("skuMenu").classList.add("hidden"); sku.items = []; }
+function skuPick(i) {
+  const p = sku.items[i], input = sku.input;
+  if (!p || !input) return;
+  input.value = p.code;
+  skuClose();
+  input._setDesc && input._setDesc();
+  const q = input.closest("tr").querySelector(".quantity");
+  q && q.focus();
+}
+function skuKey(e, input) {
+  const m = $("skuMenu");
+  if (m.classList.contains("hidden") || !sku.items.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    sku.idx = (sku.idx + (e.key === "ArrowDown" ? 1 : -1) + sku.items.length) % sku.items.length;
+    m.querySelectorAll("div").forEach((d, i) => d.classList.toggle("on", i === sku.idx));
+    m.children[sku.idx]?.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter" || e.key === "Tab") {
+    if (e.key === "Enter") e.preventDefault();
+    skuPick(sku.idx);
+  } else if (e.key === "Escape") skuClose();
+}
+$("skuMenu").addEventListener("mousedown", (e) => {
+  const d = e.target.closest("div[data-i]");
+  if (d) { e.preventDefault(); skuPick(+d.dataset.i); }
+});
+
 function addLine() { const tr = lineRow(); $("linesBody").appendChild(tr); recalc(); tr.querySelector(".product").focus(); }
 $("addLineBtn").onclick = addLine;
 function recalc() {
