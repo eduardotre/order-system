@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order System</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e2e5eb; --accent:#1f5fd1; --ok:#18794e; --warn:#b54708; --bad:#c62828; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0 12px 0 0; }
+  nav button { background:none; border:0; padding:8px 10px; border-radius:6px; cursor:pointer; color:var(--muted); font:inherit; }
+  nav button.on { background:#e8effc; color:var(--accent); font-weight:600; }
+  .spacer { flex:1; }
+  main { max-width:1150px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  h3 { font-size:15px; margin:16px 0 8px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
+  input, select, textarea { font:inherit; padding:7px 9px; border:1px solid #c9ced8; border-radius:6px; width:100%; background:#fff; }
+  textarea { min-height:60px; resize:vertical; }
+  input:focus, select:focus, textarea:focus { outline:2px solid #b7cdf5; border-color:var(--accent); }
+  .grid { display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  button.btn { font:inherit; padding:8px 14px; border-radius:6px; border:1px solid #c9ced8; background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  button.danger { color:var(--bad); border-color:#efb7b7; }
+  button.small { padding:4px 9px; font-size:13px; }
+  button:disabled { opacity:.5; cursor:default; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  tr.click { cursor:pointer; } tr.click:hover { background:#f3f6fb; }
+  .lines td { padding:4px; } .lines input, .lines select { padding:6px 7px; }
+  .lines .c-sku { width:190px; } .lines .c-desc { color:var(--muted); font-size:13px; }
+  .lines .c-qty, .lines .c-price { width:110px; } .lines .c-unit { width:100px; } .lines .c-tot { width:120px; } .lines .c-x { width:40px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .tot { font-size:17px; font-weight:700; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .pill.ok { background:#dcf3e6; color:var(--ok); } .pill.wait { background:#fff1dc; color:var(--warn); } .pill.del { background:#fde3e3; color:var(--bad); }
+  .muted { color:var(--muted); } .err { color:var(--bad); } .hidden { display:none !important; }
+  #toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#1d2433; color:#fff; padding:10px 16px; border-radius:8px; display:none; z-index:20; max-width:90vw; }
+  .login { max-width:360px; margin:10vh auto; }
+  .audit-entry { border-left:3px solid var(--line); padding:4px 10px; margin:6px 0; font-size:13px; }
+  .audit-entry code { font-size:12px; background:#f1f3f6; padding:1px 4px; border-radius:4px; }
+  .scroll { overflow-x:auto; }
+  #printSheet { display:none; }
+  @media print {
+    body { background:#fff; }
+    body > *:not(#printSheet) { display:none !important; }
+    #printSheet { display:block; font-size:12px; color:#000; }
+    #printSheet h1 { font-size:20px; margin:0 0 4px; }
+    #printSheet table { margin-top:12px; }
+    #printSheet th, #printSheet td { border-bottom:1px solid #999; padding:5px 6px; }
+    #printSheet .totals { margin-top:10px; margin-left:auto; width:260px; }
+    #printSheet .totals td { border:0; padding:2px 6px; }
+    @page { margin:14mm; }
+  }
+  @media (max-width: 700px) {
+    .lines thead { display:none; }
+    .lines tr { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:4px; border-bottom:1px solid var(--line); padding:6px 0; }
+    .lines td { border:0; width:auto !important; }
+    .lines td.c-desc { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ CONFIG: set these two values ============ -->
+<script>
+  const SUPABASE_URL = "https://lvqovzjzaqeblgeamxkq.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_cBfFMxy-AGUGidEcEUFuDA_Qw6PUxMa";
+</script>
+
+<div id="loginView" class="hidden">
+  <div class="card login">
+    <h2>Order System</h2>
+    <form id="loginForm">
+      <label>Email</label><input id="loginEmail" type="email" autocomplete="username" required>
+      <div style="height:10px"></div>
+      <label>Password</label><input id="loginPass" type="password" autocomplete="current-password" required>
+      <div style="height:14px"></div>
+      <button class="btn primary" style="width:100%">Sign in</button>
+      <p id="loginErr" class="err"></p>
+    </form>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+  <header>
+    <h1>Order System</h1>
+    <nav id="nav">
+      <button data-tab="new">New order</button>
+      <button data-tab="list">Orders</button>
+      <button data-tab="audit" class="admin-only">Audit log</button>
+      <button data-tab="users" class="admin-only">Users</button>
+    </nav>
+    <span class="spacer"></span>
+    <span id="whoami" class="muted"></span>
+    <button class="btn small" id="pwBtn">Change password</button>
+    <button class="btn small" id="logoutBtn">Sign out</button>
+  </header>
+
+  <main>
+    <!-- ======== ORDER FORM (new + edit) ======== -->
+    <section id="tab-new" class="tab">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 id="formTitle">New order</h2>
+          <span id="formStatus"></span>
+        </div>
+        <div class="grid">
+          <div><label>Order date</label><input id="fDate" type="date"></div>
+          <div style="grid-column: span 2"><label>Customer *</label><input id="fCustomer" placeholder="Customer name / account"></div>
+          <div><label>Salesperson</label><input id="fSales" disabled></div>
+        </div>
+        <h3>Lines</h3>
+        <p id="noProducts" class="err hidden">The product list is empty. An admin needs to import it: Users tab → Product list → choose the Excel file → Import.</p>
+        <div class="scroll">
+        <table class="lines">
+          <thead><tr><th>#</th><th>SKU *</th><th>Description</th><th class="num">Qty *</th><th>Unit</th><th class="num">Unit price *</th><th class="num">Total</th><th></th></tr></thead>
+          <tbody id="linesBody"></tbody>
+        </table>
+        </div>
+                <div class="row" style="margin-top:8px; justify-content:space-between">
+          <button class="btn" id="addLineBtn">+ Add line</button>
+          <div style="text-align:right; line-height:1.7">Subtotal: <b id="fSub">0.00</b><br>IVA (16%): <b id="fIva">0.00</b><br>Total: <span class="tot" id="fTotal">0.00</span></div>
+        </div>
+        <div style="margin-top:12px"><label>Notes</label><textarea id="fNotes" placeholder="Delivery, terms, PO number, anything the ERP needs"></textarea></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn primary" id="saveBtn">Save order</button>
+          <button class="btn" id="cancelEditBtn">Clear</button>
+          <span class="spacer"></span>
+          <span id="formErr" class="err"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== ORDER LIST ======== -->
+    <section id="tab-list" class="tab hidden">
+      <div class="card">
+        <h2>Orders</h2>
+        <div class="grid">
+          <div><label>From</label><input id="qFrom" type="date"></div>
+          <div><label>To</label><input id="qTo" type="date"></div>
+          <div><label>Customer / product / order #</label><input id="qText" placeholder="Search"></div>
+          <div class="admin-only"><label>Salesperson</label><select id="qSales"><option value="">All</option></select></div>
+          <div><label>ERP status</label>
+            <select id="qErp"><option value="open">Not yet in ERP</option><option value="done">Entered in ERP</option><option value="">All</option></select></div>
+          <div class="admin-only"><label>Deleted</label>
+            <select id="qDel"><option value="no">Hide deleted</option><option value="only">Only deleted</option><option value="all">Include deleted</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="searchBtn">Apply filters</button>
+          <button class="btn" id="csvOrdersBtn">Export CSV (orders)</button>
+          <button class="btn" id="csvLinesBtn">Export CSV (order lines)</button>
+          <span class="spacer"></span><span id="listCount" class="muted"></span>
+        </div>
+      </div>
+      <div class="card scroll">
+        <table>
+          <thead><tr><th>Order #</th><th>Date</th><th>Customer</th><th>Salesperson</th><th class="num">Lines</th><th class="num">Subtotal</th><th class="num">Total w/ IVA</th><th>ERP</th><th>Last change</th></tr></thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ======== ORDER DETAIL ======== -->
+    <section id="tab-detail" class="tab hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 id="dTitle"></h2>
+          <div class="row">
+            <button class="btn" id="dBack">← Back to list</button>
+            <button class="btn" id="dPrint">Print</button>
+            <button class="btn" id="dEdit">Edit</button>
+            <button class="btn danger" id="dDelete">Delete</button>
+            <button class="btn admin-only" id="dRestore">Restore</button>
+          </div>
+        </div>
+        <div id="dHead" class="grid" style="margin:8px 0 12px"></div>
+        <div class="scroll"><table>
+          <thead><tr><th>#</th><th>SKU</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+          <tbody id="dLines"></tbody>
+        </table></div>
+        <p id="dNotes" style="white-space:pre-wrap"></p>
+        <div class="card admin-only" style="background:#f8fafc; margin:12px 0 0">
+          <h3 style="margin-top:0">ERP re-entry</h3>
+          <div class="row">
+            <div style="flex:1; min-width:200px"><label>ERP order number</label><input id="dErpRef" placeholder="Number assigned in the ERP"></div>
+            <button class="btn primary" id="dMarkErp" style="align-self:flex-end">Mark entered in ERP</button>
+            <button class="btn" id="dUnmarkErp" style="align-self:flex-end">Undo ERP mark</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">History</h3>
+        <div id="dAudit"></div>
+      </div>
+    </section>
+
+    <!-- ======== AUDIT LOG ======== -->
+    <section id="tab-audit" class="tab hidden">
+      <div class="card">
+        <h2>Audit log</h2>
+        <p class="muted">Every create, edit, delete and ERP mark. Entries cannot be changed or removed.</p>
+        <div class="grid">
+          <div><label>From</label><input id="aFrom" type="date"></div>
+          <div><label>To</label><input id="aTo" type="date"></div>
+          <div><label>Order #</label><input id="aOrder" type="number"></div>
+          <div><label>Action</label><select id="aAction"><option value="">All</option><option>INSERT</option><option>UPDATE</option><option>DELETE</option><option>RESTORE</option><option>ERP_ENTERED</option><option>ERP_UNMARKED</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="aSearch">Apply filters</button>
+          <button class="btn" id="aCsv">Export CSV</button>
+          <span class="spacer"></span><span id="aCount" class="muted"></span>
+        </div>
+      </div>
+      <div class="card scroll">
+        <table>
+          <thead><tr><th>When</th><th>Who</th><th>Order #</th><th>Table</th><th>Action</th><th>Changes</th></tr></thead>
+          <tbody id="aBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ======== USERS ======== -->
+    <section id="tab-users" class="tab hidden">
+      <div class="card">
+        <h2>Product list</h2>
+        <p class="muted">Upload an Excel or CSV file with columns <b>cve_prod</b> (code) and <b>desc_prod</b> (name); <b>cse_prod</b> and <b>uni_med</b> are optional. Prices are ignored. Existing codes are updated, new ones added.</p>
+        <div class="row"><input id="pFile" type="file" accept=".xlsx,.xls,.csv" style="max-width:320px"><button class="btn primary" id="pImport">Import</button><span id="pCount" class="muted"></span><span id="pErr" class="err"></span></div>
+      </div>
+      <div class="card">
+        <h2>Add salesperson</h2>
+        <div class="grid">
+          <div><label>Full name</label><input id="uName"></div>
+          <div><label>Email</label><input id="uEmail" type="email"></div>
+          <div><label>Password (8+ chars)</label><input id="uPass" type="text"></div>
+          <div><label>Role</label><select id="uRole"><option value="0">Salesperson</option><option value="1">Admin</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn primary" id="uCreate">Create user</button><span id="uErr" class="err"></span></div>
+      </div>
+      <div class="card scroll">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+          <tbody id="uBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast"></div>
+<datalist id="productList"></datalist>
+<div id="printSheet"></div>
+
+<script>
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+let me = null;            // profile row
+let editing = null;       // {id, order_no} when editing an existing order
+let current = null;       // order shown in detail
+let lastList = [];        // orders from last search (for CSV)
+const profilesById = {};
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = (n) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qtyFmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
+const fmtTs = (t) => t ? new Date(t).toLocaleString() : "";
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
+const nameOf = (id) => profilesById[id]?.full_name || profilesById[id]?.email || (id ? id.slice(0, 8) : "");
+
+// ---------------------------------------------------------------- auth
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return showLogin();
+  const { data, error } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+  if (error || !data || !data.active) {
+    await sb.auth.signOut();
+    return showLogin("This account is not active. Ask your admin.");
+  }
+  me = data;
+  $("loginView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  $("whoami").textContent = `${me.full_name || me.email}${me.is_admin ? " (admin)" : ""}`;
+  document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !me.is_admin));
+  await loadProfiles();
+  await loadProducts();
+  resetForm();
+  showTab("new");
+}
+function showLogin(msg = "") {
+  $("appView").classList.add("hidden");
+  $("loginView").classList.remove("hidden");
+  $("loginErr").textContent = msg;
+}
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPass").value });
+  if (error) return $("loginErr").textContent = error.message;
+  boot();
+};
+$("pwBtn").onclick = async () => {
+  const pw = prompt("New password (8+ characters):");
+  if (!pw) return;
+  if (pw.length < 8) return toast("Password must be at least 8 characters");
+  const { error } = await sb.auth.updateUser({ password: pw });
+  toast(error ? error.message : "Password changed");
+};
+$("logoutBtn").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+// ---------------------------------------------------------------- product catalog
+const productsByCode = {};
+const productLabel = (code, name) => `${code} — ${name ?? productsByCode[code]?.name ?? ""}`;
+function codeFromLabel(text) {
+  if (!text) return null;
+  const code = text.split(" — ")[0].trim();
+  if (productsByCode[code]) return code;
+  const up = text.trim().toUpperCase();
+  const hit = Object.values(productsByCode).find(p => p.code.toUpperCase() === up || p.name.toUpperCase() === up);
+  return hit ? hit.code : null;
+}
+async function loadProducts() {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from("products").select("code, name, category").eq("active", true).order("code").range(from, from + 999);
+    if (error) { toast(error.message); break; }
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  all.forEach(p => productsByCode[p.code] = p);
+  $("productList").innerHTML = all.map(p => `<option value="${esc(p.code)}" label="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+  if ($("pCount")) $("pCount").textContent = `${all.length} products loaded`;
+  $("noProducts").classList.toggle("hidden", all.length > 0);
+}
+
+async function loadProfiles() {
+  const { data } = await sb.from("profiles").select("*").order("full_name");
+  (data || []).forEach(p => profilesById[p.id] = p);
+  if (me.is_admin) {
+    $("qSales").innerHTML = '<option value="">All</option>' + (data || []).map(p => `<option value="${p.id}">${esc(p.full_name || p.email)}</option>`).join("");
+  }
+}
+
+// ---------------------------------------------------------------- tabs
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach(s => s.classList.add("hidden"));
+  $("tab-" + name).classList.remove("hidden");
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name || (name === "detail" && b.dataset.tab === "list")));
+  if (name === "list") searchOrders();
+  if (name === "audit") searchAudit();
+  if (name === "users") loadUsers();
+}
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
+  if (b.dataset.tab === "new" && editing) resetForm();
+  showTab(b.dataset.tab);
+});
+
+// ---------------------------------------------------------------- order form
+function lineRow(l = {}) {
+  const tr = document.createElement("tr");
+  tr.dataset.id = l.id || "";
+  tr.innerHTML = `
+    <td class="muted ln"></td>
+    <td class="c-sku"><input class="product" list="productList" placeholder="SKU" autocomplete="off" value="${esc(l.product_code || "")}"></td>
+    <td class="c-desc desc">${esc(l.product_code ? (productsByCode[l.product_code]?.name ?? l.product) : (l.product ? l.product + " (re-pick SKU)" : ""))}</td>
+    <td class="c-qty"><input class="quantity" type="number" step="any" min="0" inputmode="decimal" placeholder="Qty" value="${l.quantity ?? ""}" style="text-align:right"></td>
+    <td class="c-unit"><select class="unit">${["KGS","PIEZAS"].map(u => `<option${(l.unit || "PIEZAS") === u ? " selected" : ""}>${u}</option>`).join("")}</select></td>
+    <td class="c-price"><input class="unit_price" type="number" step="any" min="0" inputmode="decimal" placeholder="Price" value="${l.unit_price ?? ""}" style="text-align:right"></td>
+    <td class="c-tot num total"></td>
+    <td class="c-x"><button class="btn small danger" title="Remove line">✕</button></td>`;
+  tr.querySelector("button").onclick = () => { tr.remove(); if (!$("linesBody").children.length) $("linesBody").appendChild(lineRow()); recalc(); };
+  tr.querySelectorAll("input, select").forEach(i => i.oninput = recalc);
+  const skuIn = tr.querySelector(".product");
+  skuIn.addEventListener("input", () => {
+    const code = codeFromLabel(skuIn.value);
+    if (code && skuIn.value !== code) skuIn.value = code;
+    tr.querySelector(".desc").textContent = code ? productsByCode[code].name : (skuIn.value ? "Not in product list" : "");
+    tr.querySelector(".desc").style.color = code || !skuIn.value ? "" : "var(--bad)";
+  });
+  // Enter in the price field of the last line adds a new line
+  tr.querySelector(".unit_price").onkeydown = (e) => {
+    if (e.key === "Enter") { e.preventDefault(); if (tr === $("linesBody").lastElementChild) addLine(); }
+  };
+  return tr;
+}
+function addLine() { const tr = lineRow(); $("linesBody").appendChild(tr); recalc(); tr.querySelector(".product").focus(); }
+$("addLineBtn").onclick = addLine;
+function recalc() {
+  let sum = 0;
+  [...$("linesBody").children].forEach((tr, i) => {
+    tr.querySelector(".ln").textContent = i + 1;
+    const q = parseFloat(tr.querySelector(".quantity").value), p = parseFloat(tr.querySelector(".unit_price").value);
+    const t = (isFinite(q) && isFinite(p)) ? q * p : 0;
+    tr.querySelector(".total").textContent = t ? money(t) : "";
+    sum += t;
+  });
+  $("fSub").textContent = money(sum);
+  $("fIva").textContent = money(iva(sum));
+  $("fTotal").textContent = money(sum + iva(sum));
+}
+function resetForm() {
+  editing = null;
+  $("formTitle").textContent = "New order";
+  $("formStatus").innerHTML = "";
+  $("fDate").value = today();
+  $("fCustomer").value = "";
+  $("fNotes").value = "";
+  $("fSales").value = me.full_name || me.email;
+  $("formErr").textContent = "";
+  $("linesBody").innerHTML = "";
+  $("linesBody").appendChild(lineRow());
+  $("cancelEditBtn").textContent = "Clear";
+  recalc();
+}
+$("cancelEditBtn").onclick = () => { const wasEditing = editing; resetForm(); if (wasEditing) openOrder(wasEditing.id); };
+
+function startEdit(o) {
+  editing = { id: o.id, order_no: o.order_no };
+  $("formTitle").textContent = `Edit order #${o.order_no}`;
+  $("formStatus").innerHTML = '<span class="pill wait">Editing — every change is logged</span>';
+  $("fDate").value = o.order_date;
+  $("fCustomer").value = o.customer_name;
+  $("fNotes").value = o.notes || "";
+  $("fSales").value = o.salesperson_name;
+  $("linesBody").innerHTML = "";
+  o.lines.forEach(l => $("linesBody").appendChild(lineRow(l)));
+  $("cancelEditBtn").textContent = "Cancel edit";
+  $("formErr").textContent = "";
+  recalc();
+  showTab("new");
+}
+
+$("saveBtn").onclick = async () => {
+  $("formErr").textContent = "";
+  const customer = $("fCustomer").value.trim();
+  if (!customer) return $("formErr").textContent = "Customer is required.";
+  const lines = [];
+  for (const [i, tr] of [...$("linesBody").children].entries()) {
+    const productText = tr.querySelector(".product").value.trim();
+    const product = productText;
+    const product_code = codeFromLabel(productText);
+    const qRaw = tr.querySelector(".quantity").value, pRaw = tr.querySelector(".unit_price").value;
+    const unit = tr.querySelector(".unit").value.trim();
+    if (!product && !qRaw && !pRaw) continue; // skip blank rows
+    const quantity = parseFloat(qRaw), unit_price = parseFloat(pRaw);
+    if (!product) return $("formErr").textContent = `Line ${i + 1}: SKU is required.`;
+    if (!product_code) return $("formErr").textContent = `Line ${i + 1}: SKU is not in the product list.`;
+    if (!(quantity > 0)) return $("formErr").textContent = `Line ${i + 1}: quantity must be more than 0.`;
+    if (!(unit_price >= 0) || pRaw === "") return $("formErr").textContent = `Line ${i + 1}: price is required.`;
+    lines.push({ id: tr.dataset.id || null, product_code, quantity, unit, unit_price });
+  }
+  if (!lines.length) return $("formErr").textContent = "Add at least one line.";
+  $("saveBtn").disabled = true;
+  const { data, error } = await sb.rpc("save_order", {
+    p_order: { id: editing?.id || null, order_date: $("fDate").value, customer_name: customer, notes: $("fNotes").value },
+    p_lines: lines,
+  });
+  $("saveBtn").disabled = false;
+  if (error) return $("formErr").textContent = error.message;
+  const { data: o } = await sb.from("orders").select("order_no").eq("id", data).single();
+  toast(editing ? `Order #${o?.order_no} updated` : `Order #${o?.order_no} saved`);
+  const wasEditing = !!editing;
+  resetForm();
+  if (wasEditing) openOrder(data);
+};
+
+// ---------------------------------------------------------------- list + filters
+const IVA_RATE = 0.16;
+const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+function iva(sub) { return round2(round2(sub) * IVA_RATE); }
+function orderTotal(o) { return round2(o.lines.reduce((s, l) => s + Number(l.line_total || 0), 0)); }
+function orderTotalIva(o) { const sub = orderTotal(o); return round2(sub + iva(sub)); }
+
+async function fetchOrders() {
+  let q = sb.from("orders").select("*, order_lines(*)").order("order_no", { ascending: false }).limit(5000);
+  if ($("qFrom").value) q = q.gte("order_date", $("qFrom").value);
+  if ($("qTo").value) q = q.lte("order_date", $("qTo").value);
+  if ($("qErp").value === "open") q = q.eq("erp_entered", false);
+  if ($("qErp").value === "done") q = q.eq("erp_entered", true);
+  if (me.is_admin && $("qSales").value) q = q.eq("salesperson_id", $("qSales").value);
+  const del = me.is_admin ? $("qDel").value : "no";
+  if (del === "no") q = q.is("deleted_at", null);
+  if (del === "only") q = q.not("deleted_at", "is", null);
+  const { data, error } = await q;
+  if (error) { toast(error.message); return []; }
+  let rows = data.map(o => ({ ...o, lines: (o.order_lines || []).filter(l => !l.deleted_at).sort((a, b) => a.line_no - b.line_no) }));
+  const text = $("qText").value.trim().toLowerCase();
+  if (text) rows = rows.filter(o =>
+    String(o.order_no) === text.replace(/^#/, "") ||
+    o.customer_name.toLowerCase().includes(text) ||
+    (o.erp_order_ref || "").toLowerCase().includes(text) ||
+    o.lines.some(l => l.product.toLowerCase().includes(text)));
+  return rows;
+}
+async function searchOrders() {
+  $("ordersBody").innerHTML = '<tr><td colspan="9" class="muted">Loading…</td></tr>';
+  lastList = await fetchOrders();
+  $("listCount").textContent = `${lastList.length} order(s) · subtotal ${money(lastList.reduce((s, o) => s + orderTotal(o), 0))} · total w/ IVA ${money(lastList.reduce((s, o) => s + orderTotalIva(o), 0))}`;
+  $("ordersBody").innerHTML = lastList.map(o => `
+    <tr class="click" data-id="${o.id}">
+      <td><b>#${o.order_no}</b></td><td>${esc(o.order_date)}</td><td>${esc(o.customer_name)}</td><td>${esc(o.salesperson_name)}</td>
+      <td class="num">${o.lines.length}</td><td class="num">${money(orderTotal(o))}</td><td class="num">${money(orderTotalIva(o))}</td>
+      <td>${statusPill(o)}</td><td class="muted">${fmtTs(o.updated_at)}</td>
+    </tr>`).join("") || '<tr><td colspan="9" class="muted">No orders match.</td></tr>';
+  $("ordersBody").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => openOrder(tr.dataset.id));
+}
+function statusPill(o) {
+  if (o.deleted_at) return '<span class="pill del">Deleted</span>';
+  if (o.erp_entered) return `<span class="pill ok">In ERP${o.erp_order_ref ? " · " + esc(o.erp_order_ref) : ""}</span>`;
+  return '<span class="pill wait">Pending</span>';
+}
+$("searchBtn").onclick = searchOrders;
+$("qText").onkeydown = (e) => { if (e.key === "Enter") searchOrders(); };
+
+// ---------------------------------------------------------------- CSV
+function csv(rows, cols) {
+  const cell = (v) => { v = v == null ? "" : String(v); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  return [cols.map(c => cell(c[0])).join(","), ...rows.map(r => cols.map(c => cell(c[1](r))).join(","))].join("\r\n");
+}
+function download(name, text) {
+  const blob = new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+$("csvOrdersBtn").onclick = async () => {
+  const rows = await fetchOrders();
+  download(`orders-${stamp()}.csv`, csv(rows, [
+    ["order_no", o => o.order_no], ["order_date", o => o.order_date], ["customer", o => o.customer_name],
+    ["salesperson", o => o.salesperson_name], ["line_count", o => o.lines.length], ["subtotal", o => orderTotal(o).toFixed(2)], ["iva_16", o => iva(orderTotal(o)).toFixed(2)], ["total_with_iva", o => orderTotalIva(o).toFixed(2)],
+    ["notes", o => o.notes], ["erp_entered", o => o.erp_entered ? "yes" : "no"], ["erp_order_ref", o => o.erp_order_ref],
+    ["erp_entered_at", o => o.erp_entered_at], ["deleted", o => o.deleted_at ? "yes" : "no"],
+    ["created_at", o => o.created_at], ["created_by", o => nameOf(o.created_by)], ["updated_at", o => o.updated_at], ["updated_by", o => nameOf(o.updated_by)],
+    ["order_id", o => o.id],
+  ]));
+};
+$("csvLinesBtn").onclick = async () => {
+  const rows = (await fetchOrders()).flatMap(o => o.lines.map(l => ({ o, l })));
+  download(`order-lines-${stamp()}.csv`, csv(rows, [
+    ["order_no", r => r.o.order_no], ["order_date", r => r.o.order_date], ["customer", r => r.o.customer_name],
+    ["salesperson", r => r.o.salesperson_name], ["line_no", r => r.l.line_no], ["product_code", r => r.l.product_code], ["product", r => r.l.product],
+    ["quantity", r => r.l.quantity], ["unit", r => r.l.unit], ["unit_price", r => r.l.unit_price], ["line_total", r => r.l.line_total],
+    ["order_subtotal", r => orderTotal(r.o).toFixed(2)], ["order_iva_16", r => iva(orderTotal(r.o)).toFixed(2)], ["order_total_with_iva", r => orderTotalIva(r.o).toFixed(2)],
+    ["order_notes", r => r.o.notes], ["erp_entered", r => r.o.erp_entered ? "yes" : "no"], ["erp_order_ref", r => r.o.erp_order_ref],
+    ["deleted", r => r.o.deleted_at ? "yes" : "no"], ["order_id", r => r.o.id], ["line_id", r => r.l.id],
+  ]));
+};
+
+// ---------------------------------------------------------------- detail
+async function openOrder(id) {
+  const { data: o, error } = await sb.from("orders").select("*, order_lines(*)").eq("id", id).single();
+  if (error) return toast(error.message);
+  o.lines = (o.order_lines || []).filter(l => !l.deleted_at).sort((a, b) => a.line_no - b.line_no);
+  current = o;
+  $("dTitle").innerHTML = `Order #${o.order_no} ${statusPill(o)}`;
+  $("dHead").innerHTML = [
+    ["Date", o.order_date], ["Customer", o.customer_name], ["Salesperson", o.salesperson_name],
+    ["Subtotal", money(orderTotal(o))], ["IVA (16%)", money(iva(orderTotal(o)))], ["Total with IVA", money(orderTotalIva(o))], ["Created", `${fmtTs(o.created_at)} by ${nameOf(o.created_by)}`],
+    ["Last change", `${fmtTs(o.updated_at)} by ${nameOf(o.updated_by)}`],
+    ...(o.erp_entered ? [["Entered in ERP", `${fmtTs(o.erp_entered_at)} by ${nameOf(o.erp_entered_by)}`]] : []),
+  ].map(([k, v]) => `<div><label>${k}</label><div>${esc(v)}</div></div>`).join("");
+  $("dLines").innerHTML = o.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
+  $("dNotes").textContent = o.notes ? "Notes: " + o.notes : "";
+  const canEdit = !o.deleted_at && (me.is_admin || (!o.erp_entered && o.salesperson_id === me.id));
+  $("dEdit").classList.toggle("hidden", !canEdit);
+  $("dDelete").classList.toggle("hidden", !canEdit);
+  $("dRestore").classList.toggle("hidden", !(me.is_admin && o.deleted_at));
+  $("dErpRef").value = o.erp_order_ref || "";
+  $("dMarkErp").textContent = o.erp_entered ? "Update ERP number" : "Mark entered in ERP";
+  $("dUnmarkErp").classList.toggle("hidden", !o.erp_entered);
+  showTab("detail");
+  loadOrderAudit(o.id);
+}
+$("dBack").onclick = () => showTab("list");
+$("dPrint").onclick = () => {
+  const o = current, sub = orderTotal(o);
+  $("printSheet").innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:flex-start">
+      <div><h1>Pedido #${o.order_no}</h1><div>Fecha: ${esc(o.order_date)}</div></div>
+      <div style="text-align:right">${o.deleted_at ? "<b>CANCELADO</b><br>" : ""}${o.erp_entered ? `ERP: ${esc(o.erp_order_ref || "capturado")}` : ""}</div>
+    </div>
+    <div style="margin-top:10px"><b>Cliente:</b> ${esc(o.customer_name)}<br><b>Vendedor:</b> ${esc(o.salesperson_name)}</div>
+    <table>
+      <thead><tr><th>#</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>Unidad</th><th class="num">Precio unit.</th><th class="num">Importe</th></tr></thead>
+      <tbody>${o.lines.map(l => `<tr><td>${l.line_no}</td><td>${esc(l.product_code || "")}</td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("")}</tbody>
+    </table>
+    <table class="totals">
+      <tr><td>Subtotal</td><td class="num">${money(sub)}</td></tr>
+      <tr><td>IVA (16%)</td><td class="num">${money(iva(sub))}</td></tr>
+      <tr><td><b>Total</b></td><td class="num"><b>${money(orderTotalIva(o))}</b></td></tr>
+    </table>
+    ${o.notes ? `<p style="white-space:pre-wrap; margin-top:14px"><b>Notas:</b> ${esc(o.notes)}</p>` : ""}
+    <p style="margin-top:24px; color:#555; font-size:10px">Impreso ${new Date().toLocaleString()} · ${esc(me.full_name || me.email)}</p>`;
+  window.print();
+};
+$("dEdit").onclick = () => startEdit(current);
+$("dDelete").onclick = async () => {
+  if (!confirm(`Delete order #${current.order_no}? It stays in the audit log and an admin can restore it.`)) return;
+  const { error } = await sb.from("orders").update({ deleted_at: new Date().toISOString() }).eq("id", current.id);
+  if (error) return toast(error.message);
+  toast(`Order #${current.order_no} deleted`);
+  showTab("list");
+};
+$("dRestore").onclick = async () => {
+  const { error } = await sb.from("orders").update({ deleted_at: null }).eq("id", current.id);
+  if (error) return toast(error.message);
+  toast("Restored"); openOrder(current.id);
+};
+$("dMarkErp").onclick = async () => {
+  const { error } = await sb.from("orders").update({ erp_entered: true, erp_order_ref: $("dErpRef").value.trim() || null }).eq("id", current.id);
+  if (error) return toast(error.message);
+  toast(`Order #${current.order_no} marked as entered in ERP`); openOrder(current.id);
+};
+$("dUnmarkErp").onclick = async () => {
+  const { error } = await sb.from("orders").update({ erp_entered: false }).eq("id", current.id);
+  if (error) return toast(error.message);
+  toast("ERP mark removed"); openOrder(current.id);
+};
+
+function describeChange(a) {
+  if (a.action === "INSERT") {
+    if (a.table_name === "orders") return `Created order for <b>${esc(a.new_data.customer_name)}</b>`;
+    const n = a.new_data; return `Added line ${n.line_no}: ${esc(n.product)} — ${qtyFmt(n.quantity)} ${esc(n.unit)} @ ${money(n.unit_price)}`;
+  }
+  if (a.action === "DELETE") return a.table_name === "orders" ? "Deleted order" : `Removed line: ${esc(a.old_data.product)}`;
+  if (a.action === "RESTORE") return "Restored order";
+  if (a.action === "ERP_ENTERED") return `Marked entered in ERP${a.new_data.erp_order_ref ? " (" + esc(a.new_data.erp_order_ref) + ")" : ""}`;
+  if (a.action === "ERP_UNMARKED") return "Removed ERP mark";
+  const skip = new Set(["line_total", "updated_at", "updated_by", "deleted_by", "erp_entered_at", "erp_entered_by"]);
+  const prefix = a.table_name === "order_lines" ? `Line ${a.new_data.line_no}: ` : "";
+  return prefix + (a.changed_fields || []).filter(f => !skip.has(f))
+    .map(f => `${f} <code>${esc(a.old_data[f])}</code> → <code>${esc(a.new_data[f])}</code>`).join(", ");
+}
+async function loadOrderAudit(orderId) {
+  const { data, error } = await sb.from("audit_log").select("*").eq("order_id", orderId).order("id");
+  if (error) return $("dAudit").textContent = error.message;
+  $("dAudit").innerHTML = data.map(a => `<div class="audit-entry"><span class="muted">${fmtTs(a.changed_at)} · ${esc(a.changed_by_email || nameOf(a.changed_by))}</span><br>${describeChange(a)}</div>`).join("") || '<p class="muted">No history.</p>';
+}
+
+// ---------------------------------------------------------------- audit tab (admin)
+let lastAudit = [];
+async function fetchAudit() {
+  let q = sb.from("audit_log").select("*").order("id", { ascending: false }).limit(5000);
+  if ($("aFrom").value) q = q.gte("changed_at", $("aFrom").value);
+  if ($("aTo").value) { const d = new Date($("aTo").value); d.setDate(d.getDate() + 1); q = q.lt("changed_at", d.toISOString().slice(0, 10)); }
+  if ($("aOrder").value) q = q.eq("order_no", $("aOrder").value);
+  if ($("aAction").value) q = q.eq("action", $("aAction").value);
+  const { data, error } = await q;
+  if (error) { toast(error.message); return []; }
+  return data;
+}
+async function searchAudit() {
+  lastAudit = await fetchAudit();
+  $("aCount").textContent = `${lastAudit.length} entr${lastAudit.length === 1 ? "y" : "ies"}`;
+  $("aBody").innerHTML = lastAudit.map(a => `<tr class="click" data-id="${a.order_id}"><td class="muted" style="white-space:nowrap">${fmtTs(a.changed_at)}</td><td>${esc(a.changed_by_email || nameOf(a.changed_by))}</td><td>#${a.order_no ?? ""}</td><td>${a.table_name === "orders" ? "order" : "line"}</td><td>${a.action}</td><td>${describeChange(a)}</td></tr>`).join("")
+    || '<tr><td colspan="6" class="muted">No entries.</td></tr>';
+  $("aBody").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => openOrder(tr.dataset.id));
+}
+$("aSearch").onclick = searchAudit;
+$("aCsv").onclick = async () => {
+  const rows = await fetchAudit();
+  download(`audit-log-${stamp()}.csv`, csv(rows, [
+    ["audit_id", a => a.id], ["changed_at", a => a.changed_at], ["changed_by", a => a.changed_by_email || a.changed_by],
+    ["order_no", a => a.order_no], ["table", a => a.table_name], ["record_id", a => a.record_id], ["action", a => a.action],
+    ["changed_fields", a => (a.changed_fields || []).join(" ")], ["old_data", a => a.old_data ? JSON.stringify(a.old_data) : ""],
+    ["new_data", a => a.new_data ? JSON.stringify(a.new_data) : ""],
+  ]));
+};
+
+// ---------------------------------------------------------------- users (admin)
+async function loadUsers() {
+  const { data } = await sb.from("profiles").select("*").order("full_name");
+  (data || []).forEach(p => profilesById[p.id] = p);
+  $("uBody").innerHTML = (data || []).map(p => `
+    <tr data-id="${p.id}">
+      <td>${esc(p.full_name)}</td><td>${esc(p.email)}</td>
+      <td>${p.is_admin ? "Admin" : "Salesperson"}</td>
+      <td>${p.active ? '<span class="pill ok">Active</span>' : '<span class="pill del">Disabled</span>'}</td>
+      <td class="row">
+        ${p.id === me.id ? '<span class="muted">you</span>' : `
+        <button class="btn small" data-act="active">${p.active ? "Disable" : "Enable"}</button>
+        <button class="btn small" data-act="admin">${p.is_admin ? "Make salesperson" : "Make admin"}</button>
+        <button class="btn small" data-act="pw">Set password</button>`}
+      </td>
+    </tr>`).join("");
+  $("uBody").querySelectorAll("button").forEach(b => b.onclick = async () => {
+    const id = b.closest("tr").dataset.id, p = profilesById[id];
+    let error;
+    if (b.dataset.act === "active") ({ error } = await sb.from("profiles").update({ active: !p.active }).eq("id", id));
+    if (b.dataset.act === "admin") ({ error } = await sb.from("profiles").update({ is_admin: !p.is_admin }).eq("id", id));
+    if (b.dataset.act === "pw") {
+      const pw = prompt(`New password for ${p.email} (8+ characters):`);
+      if (!pw) return;
+      ({ error } = await callAdmin({ action: "set_password", user_id: id, password: pw }));
+      if (!error) toast("Password updated");
+    }
+    if (error) return toast(error.message || String(error));
+    loadUsers();
+  });
+}
+async function callAdmin(body) {
+  const { data, error } = await sb.functions.invoke("admin-users", { body });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch {}
+    return { error: { message: msg } };
+  }
+  return { data };
+}
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Could not load " + src)); document.head.appendChild(s); });
+}
+$("pImport").onclick = async () => {
+  $("pErr").textContent = "";
+  const f = $("pFile").files[0];
+  if (!f) return $("pErr").textContent = "Choose a file first.";
+  $("pImport").disabled = true;
+  try {
+    if (!window.XLSX) await loadScript("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js");
+    const wb = XLSX.read(await f.arrayBuffer());
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+    const norm = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.trim().toLowerCase(), v]));
+    const seen = new Map();
+    rows.map(norm).forEach(o => {
+      const code = String(o.cve_prod ?? "").trim(), name = String(o.desc_prod ?? "").replace(/\s+/g, " ").trim();
+      if (code && name) seen.set(code, { code, name, category: String(o.cse_prod ?? "").trim(), erp_unit: String(o.uni_med ?? "").trim(), active: true });
+    });
+    const list = [...seen.values()];
+    if (!list.length) throw new Error("No rows with cve_prod and desc_prod found.");
+    for (let i = 0; i < list.length; i += 500) {
+      const { error } = await sb.from("products").upsert(list.slice(i, i + 500), { onConflict: "code" });
+      if (error) throw error;
+    }
+    await loadProducts();
+    toast(`Imported ${list.length} products`);
+  } catch (e) { $("pErr").textContent = e.message || String(e); }
+  $("pImport").disabled = false;
+};
+$("uCreate").onclick = async () => {
+  $("uErr").textContent = "";
+  $("uCreate").disabled = true;
+  const { error } = await callAdmin({ action: "create", full_name: $("uName").value, email: $("uEmail").value, password: $("uPass").value, is_admin: $("uRole").value === "1" });
+  $("uCreate").disabled = false;
+  if (error) return $("uErr").textContent = error.message;
+  toast("User created");
+  ["uName", "uEmail", "uPass"].forEach(i => $(i).value = "");
+  loadUsers(); loadProfiles();
+};
+
+boot();
+</script>
+</body>
+</html>
