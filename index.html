@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Order System</title>
+<title>Sistema de Pedidos</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e2e5eb; --accent:#1f5fd1; --ok:#18794e; --warn:#b54708; --bad:#c62828; }
@@ -81,13 +81,13 @@
 
 <div id="loginView" class="hidden">
   <div class="card login">
-    <h2>Order System</h2>
+    <h2>Sistema de Pedidos</h2>
     <form id="loginForm">
-      <label>Email</label><input id="loginEmail" type="email" autocomplete="username" required>
+      <label>Correo</label><input id="loginEmail" type="email" autocomplete="username" required>
       <div style="height:10px"></div>
-      <label>Password</label><input id="loginPass" type="password" autocomplete="current-password" required>
+      <label>Contraseña</label><input id="loginPass" type="password" autocomplete="current-password" required>
       <div style="height:14px"></div>
-      <button class="btn primary" style="width:100%">Sign in</button>
+      <button class="btn primary" style="width:100%">Entrar</button>
       <p id="loginErr" class="err"></p>
     </form>
   </div>
@@ -95,17 +95,17 @@
 
 <div id="appView" class="hidden">
   <header>
-    <h1>Order System</h1>
+    <h1>Sistema de Pedidos</h1>
     <nav id="nav">
-      <button data-tab="new">New order</button>
-      <button data-tab="list">Orders</button>
-      <button data-tab="audit" class="admin-only">Audit log</button>
-      <button data-tab="users" class="admin-only">Users</button>
+      <button data-tab="new">Nuevo pedido</button>
+      <button data-tab="list">Pedidos</button>
+      <button data-tab="audit" class="admin-only">Bitácora</button>
+      <button data-tab="users" class="admin-only">Usuarios</button>
     </nav>
     <span class="spacer"></span>
     <span id="whoami" class="muted"></span>
-    <button class="btn small" id="pwBtn">Change password</button>
-    <button class="btn small" id="logoutBtn">Sign out</button>
+    <button class="btn small" id="pwBtn">Cambiar contraseña</button>
+    <button class="btn small" id="logoutBtn">Salir</button>
   </header>
 
   <main>
@@ -113,30 +113,30 @@
     <section id="tab-new" class="tab">
       <div class="card">
         <div class="row" style="justify-content:space-between">
-          <h2 id="formTitle">New order</h2>
+          <h2 id="formTitle">Nuevo pedido</h2>
           <span id="formStatus"></span>
         </div>
         <div class="grid">
-          <div><label>Order date</label><input id="fDate" type="date"></div>
-          <div style="grid-column: span 2"><label>Customer *</label><input id="fCustomer" placeholder="Customer name / account"></div>
-          <div><label>Salesperson</label><input id="fSales" disabled></div>
+          <div><label>Fecha del pedido</label><input id="fDate" type="date"></div>
+          <div style="grid-column: span 2"><label>Cliente *</label><input id="fCustomer" placeholder="Nombre o cuenta del cliente"></div>
+          <div><label>Vendedor</label><input id="fSales" disabled></div>
         </div>
-        <h3>Lines</h3>
-        <p id="noProducts" class="err hidden">The product list is empty. An admin needs to import it: Users tab → Product list → choose the Excel file → Import.</p>
+        <h3>Partidas</h3>
+        <p id="noProducts" class="err hidden">La lista de productos está vacía. Un administrador debe importarla: Usuarios → Lista de productos → elegir el archivo de Excel → Importar.</p>
         <div class="scroll">
         <table class="lines">
-          <thead><tr><th>#</th><th>SKU *</th><th>Description</th><th class="num">Qty *</th><th>Unit</th><th class="num">Unit price *</th><th class="num">Total</th><th></th></tr></thead>
+          <thead><tr><th>#</th><th>SKU *</th><th>Descripción</th><th class="num">Cant. *</th><th>Unidad</th><th class="num">Precio unit. *</th><th class="num">Importe</th><th></th></tr></thead>
           <tbody id="linesBody"></tbody>
         </table>
         </div>
                 <div class="row" style="margin-top:8px; justify-content:space-between">
-          <button class="btn" id="addLineBtn">+ Add line</button>
+          <button class="btn" id="addLineBtn">+ Agregar partida</button>
           <div style="text-align:right; line-height:1.7">Subtotal: <b id="fSub">0.00</b><br>IVA (16%): <b id="fIva">0.00</b><br>Total: <span class="tot" id="fTotal">0.00</span></div>
         </div>
-        <div style="margin-top:12px"><label>Notes</label><textarea id="fNotes" placeholder="Delivery, terms, PO number, anything the ERP needs"></textarea></div>
+        <div style="margin-top:12px"><label>Notas</label><textarea id="fNotes" placeholder="Entrega, condiciones, orden de compra, lo que necesite el ERP"></textarea></div>
         <div class="row" style="margin-top:14px">
-          <button class="btn primary" id="saveBtn">Save order</button>
-          <button class="btn" id="cancelEditBtn">Clear</button>
+          <button class="btn primary" id="saveBtn">Guardar pedido</button>
+          <button class="btn" id="cancelEditBtn">Limpiar</button>
           <span class="spacer"></span>
           <span id="formErr" class="err"></span>
         </div>
@@ -146,27 +146,27 @@
     <!-- ======== ORDER LIST ======== -->
     <section id="tab-list" class="tab hidden">
       <div class="card">
-        <h2>Orders</h2>
+        <h2>Pedidos</h2>
         <div class="grid">
-          <div><label>From</label><input id="qFrom" type="date"></div>
-          <div><label>To</label><input id="qTo" type="date"></div>
-          <div><label>Customer / product / order #</label><input id="qText" placeholder="Search"></div>
-          <div class="admin-only"><label>Salesperson</label><select id="qSales"><option value="">All</option></select></div>
-          <div><label>ERP status</label>
-            <select id="qErp"><option value="open">Not yet in ERP</option><option value="done">Entered in ERP</option><option value="">All</option></select></div>
-          <div class="admin-only"><label>Deleted</label>
-            <select id="qDel"><option value="no">Hide deleted</option><option value="only">Only deleted</option><option value="all">Include deleted</option></select></div>
+          <div><label>Desde</label><input id="qFrom" type="date"></div>
+          <div><label>Hasta</label><input id="qTo" type="date"></div>
+          <div><label>Cliente / producto / # pedido</label><input id="qText" placeholder="Buscar"></div>
+          <div class="admin-only"><label>Vendedor</label><select id="qSales"><option value="">Todos</option></select></div>
+          <div><label>Estado en ERP</label>
+            <select id="qErp"><option value="open">Pendiente de capturar</option><option value="done">Capturado en ERP</option><option value="">Todos</option></select></div>
+          <div class="admin-only"><label>Eliminados</label>
+            <select id="qDel"><option value="no">Ocultar eliminados</option><option value="only">Solo eliminados</option><option value="all">Incluir eliminados</option></select></div>
         </div>
         <div class="row" style="margin-top:12px">
-          <button class="btn primary" id="searchBtn">Apply filters</button>
-          <button class="btn" id="csvOrdersBtn">Export CSV (orders)</button>
-          <button class="btn" id="csvLinesBtn">Export CSV (order lines)</button>
+          <button class="btn primary" id="searchBtn">Aplicar filtros</button>
+          <button class="btn" id="csvOrdersBtn">Exportar CSV (pedidos)</button>
+          <button class="btn" id="csvLinesBtn">Exportar CSV (partidas)</button>
           <span class="spacer"></span><span id="listCount" class="muted"></span>
         </div>
       </div>
       <div class="card scroll">
         <table>
-          <thead><tr><th>Order #</th><th>Date</th><th>Customer</th><th>Salesperson</th><th class="num">Lines</th><th class="num">Subtotal</th><th class="num">Total w/ IVA</th><th>ERP</th><th>Last change</th></tr></thead>
+          <thead><tr><th># Pedido</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th class="num">Partidas</th><th class="num">Subtotal</th><th class="num">Total c/IVA</th><th>ERP</th><th>Último cambio</th></tr></thead>
           <tbody id="ordersBody"></tbody>
         </table>
       </div>
@@ -178,30 +178,30 @@
         <div class="row" style="justify-content:space-between">
           <h2 id="dTitle"></h2>
           <div class="row">
-            <button class="btn" id="dBack">← Back to list</button>
-            <button class="btn" id="dPrint">Print</button>
-            <button class="btn" id="dEdit">Edit</button>
-            <button class="btn danger" id="dDelete">Delete</button>
-            <button class="btn admin-only" id="dRestore">Restore</button>
+            <button class="btn" id="dBack">← Volver a la lista</button>
+            <button class="btn" id="dPrint">Imprimir</button>
+            <button class="btn" id="dEdit">Editar</button>
+            <button class="btn danger" id="dDelete">Eliminar</button>
+            <button class="btn admin-only" id="dRestore">Restaurar</button>
           </div>
         </div>
         <div id="dHead" class="grid" style="margin:8px 0 12px"></div>
         <div class="scroll"><table>
-          <thead><tr><th>#</th><th>SKU</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+          <thead><tr><th>#</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>Unidad</th><th class="num">Precio unit.</th><th class="num">Importe</th></tr></thead>
           <tbody id="dLines"></tbody>
         </table></div>
         <p id="dNotes" style="white-space:pre-wrap"></p>
         <div class="card admin-only" style="background:#f8fafc; margin:12px 0 0">
-          <h3 style="margin-top:0">ERP re-entry</h3>
+          <h3 style="margin-top:0">Captura en ERP</h3>
           <div class="row">
-            <div style="flex:1; min-width:200px"><label>ERP order number</label><input id="dErpRef" placeholder="Number assigned in the ERP"></div>
-            <button class="btn primary" id="dMarkErp" style="align-self:flex-end">Mark entered in ERP</button>
-            <button class="btn" id="dUnmarkErp" style="align-self:flex-end">Undo ERP mark</button>
+            <div style="flex:1; min-width:200px"><label>Número de pedido en ERP</label><input id="dErpRef" placeholder="Número asignado en el ERP"></div>
+            <button class="btn primary" id="dMarkErp" style="align-self:flex-end">Marcar como capturado</button>
+            <button class="btn" id="dUnmarkErp" style="align-self:flex-end">Quitar marca de ERP</button>
           </div>
         </div>
       </div>
       <div class="card">
-        <h3 style="margin-top:0">History</h3>
+        <h3 style="margin-top:0">Historial</h3>
         <div id="dAudit"></div>
       </div>
     </section>
@@ -209,23 +209,23 @@
     <!-- ======== AUDIT LOG ======== -->
     <section id="tab-audit" class="tab hidden">
       <div class="card">
-        <h2>Audit log</h2>
-        <p class="muted">Every create, edit, delete and ERP mark. Entries cannot be changed or removed.</p>
+        <h2>Bitácora</h2>
+        <p class="muted">Cada alta, cambio, eliminación y marca de ERP. Los registros no se pueden modificar ni borrar.</p>
         <div class="grid">
-          <div><label>From</label><input id="aFrom" type="date"></div>
-          <div><label>To</label><input id="aTo" type="date"></div>
-          <div><label>Order #</label><input id="aOrder" type="number"></div>
-          <div><label>Action</label><select id="aAction"><option value="">All</option><option>INSERT</option><option>UPDATE</option><option>DELETE</option><option>RESTORE</option><option>ERP_ENTERED</option><option>ERP_UNMARKED</option></select></div>
+          <div><label>Desde</label><input id="aFrom" type="date"></div>
+          <div><label>Hasta</label><input id="aTo" type="date"></div>
+          <div><label># Pedido</label><input id="aOrder" type="number"></div>
+          <div><label>Acción</label><select id="aAction"><option value="">Todas</option><option value="INSERT">Alta</option><option value="UPDATE">Cambio</option><option value="DELETE">Eliminación</option><option value="RESTORE">Restauración</option><option value="ERP_ENTERED">Capturado en ERP</option><option value="ERP_UNMARKED">Marca de ERP quitada</option></select></div>
         </div>
         <div class="row" style="margin-top:12px">
-          <button class="btn primary" id="aSearch">Apply filters</button>
-          <button class="btn" id="aCsv">Export CSV</button>
+          <button class="btn primary" id="aSearch">Aplicar filtros</button>
+          <button class="btn" id="aCsv">Exportar CSV</button>
           <span class="spacer"></span><span id="aCount" class="muted"></span>
         </div>
       </div>
       <div class="card scroll">
         <table>
-          <thead><tr><th>When</th><th>Who</th><th>Order #</th><th>Table</th><th>Action</th><th>Changes</th></tr></thead>
+          <thead><tr><th>Cuándo</th><th>Quién</th><th># Pedido</th><th>Tabla</th><th>Acción</th><th>Cambios</th></tr></thead>
           <tbody id="aBody"></tbody>
         </table>
       </div>
@@ -234,23 +234,23 @@
     <!-- ======== USERS ======== -->
     <section id="tab-users" class="tab hidden">
       <div class="card">
-        <h2>Product list</h2>
-        <p class="muted">Upload an Excel or CSV file with columns <b>cve_prod</b> (code) and <b>desc_prod</b> (name); <b>cse_prod</b> and <b>uni_med</b> are optional. Prices are ignored. Existing codes are updated, new ones added.</p>
-        <div class="row"><input id="pFile" type="file" accept=".xlsx,.xls,.csv" style="max-width:320px"><button class="btn primary" id="pImport">Import</button><span id="pCount" class="muted"></span><span id="pErr" class="err"></span></div>
+        <h2>Lista de productos</h2>
+        <p class="muted">Sube un archivo de Excel o CSV con las columnas <b>cve_prod</b> (clave) y <b>desc_prod</b> (descripción); <b>cse_prod</b> y <b>uni_med</b> son opcionales. Los precios se ignoran. Las claves existentes se actualizan y las nuevas se agregan.</p>
+        <div class="row"><input id="pFile" type="file" accept=".xlsx,.xls,.csv" style="max-width:320px"><button class="btn primary" id="pImport">Importar</button><span id="pCount" class="muted"></span><span id="pErr" class="err"></span></div>
       </div>
       <div class="card">
-        <h2>Add salesperson</h2>
+        <h2>Agregar vendedor</h2>
         <div class="grid">
-          <div><label>Full name</label><input id="uName"></div>
-          <div><label>Email</label><input id="uEmail" type="email"></div>
-          <div><label>Password (8+ chars)</label><input id="uPass" type="text"></div>
-          <div><label>Role</label><select id="uRole"><option value="0">Salesperson</option><option value="1">Admin</option></select></div>
+          <div><label>Nombre completo</label><input id="uName"></div>
+          <div><label>Correo</label><input id="uEmail" type="email"></div>
+          <div><label>Contraseña (mín. 8 caracteres)</label><input id="uPass" type="text"></div>
+          <div><label>Rol</label><select id="uRole"><option value="0">Vendedor</option><option value="1">Administrador</option></select></div>
         </div>
-        <div class="row" style="margin-top:12px"><button class="btn primary" id="uCreate">Create user</button><span id="uErr" class="err"></span></div>
+        <div class="row" style="margin-top:12px"><button class="btn primary" id="uCreate">Crear usuario</button><span id="uErr" class="err"></span></div>
       </div>
       <div class="card scroll">
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
           <tbody id="uBody"></tbody>
         </table>
       </div>
@@ -271,9 +271,9 @@ let lastList = [];        // orders from last search (for CSV)
 const profilesById = {};
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money = (n) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const qtyFmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
-const fmtTs = (t) => t ? new Date(t).toLocaleString() : "";
+const money = (n) => Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qtyFmt = (n) => Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: 4 });
+const fmtTs = (t) => t ? new Date(t).toLocaleString("es-MX") : "";
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
 const nameOf = (id) => profilesById[id]?.full_name || profilesById[id]?.email || (id ? id.slice(0, 8) : "");
@@ -285,12 +285,12 @@ async function boot() {
   const { data, error } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
   if (error || !data || !data.active) {
     await sb.auth.signOut();
-    return showLogin("This account is not active. Ask your admin.");
+    return showLogin("Esta cuenta no está activa. Pide acceso a tu administrador.");
   }
   me = data;
   $("loginView").classList.add("hidden");
   $("appView").classList.remove("hidden");
-  $("whoami").textContent = `${me.full_name || me.email}${me.is_admin ? " (admin)" : ""}`;
+  $("whoami").textContent = `${me.full_name || me.email}${me.is_admin ? " (admin.)" : ""}`;
   document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !me.is_admin));
   await loadProfiles();
   await loadProducts();
@@ -310,11 +310,11 @@ $("loginForm").onsubmit = async (e) => {
   boot();
 };
 $("pwBtn").onclick = async () => {
-  const pw = prompt("New password (8+ characters):");
+  const pw = prompt("Nueva contraseña (mín. 8 caracteres):");
   if (!pw) return;
-  if (pw.length < 8) return toast("Password must be at least 8 characters");
+  if (pw.length < 8) return toast("La contraseña debe tener al menos 8 caracteres");
   const { error } = await sb.auth.updateUser({ password: pw });
-  toast(error ? error.message : "Password changed");
+  toast(error ? error.message : "Contraseña cambiada");
 };
 $("logoutBtn").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
@@ -341,7 +341,7 @@ async function loadProducts() {
   all.forEach(p => productsByCode[p.code] = p);
   productIndex = all.map(p => ({ p, c: p.code.toUpperCase(), n: p.name.toUpperCase() }));
   productIndex.forEach(x => productsByUpper.set(x.c, x.p.code));
-  if ($("pCount")) $("pCount").textContent = `${all.length} products loaded`;
+  if ($("pCount")) $("pCount").textContent = `${all.length} productos cargados`;
   $("noProducts").classList.toggle("hidden", all.length > 0);
 }
 
@@ -349,7 +349,7 @@ async function loadProfiles() {
   const { data } = await sb.from("profiles").select("*").order("full_name");
   (data || []).forEach(p => profilesById[p.id] = p);
   if (me.is_admin) {
-    $("qSales").innerHTML = '<option value="">All</option>' + (data || []).map(p => `<option value="${p.id}">${esc(p.full_name || p.email)}</option>`).join("");
+    $("qSales").innerHTML = '<option value="">Todos</option>' + (data || []).map(p => `<option value="${p.id}">${esc(p.full_name || p.email)}</option>`).join("");
   }
 }
 
@@ -386,7 +386,7 @@ function lineRow(l = {}) {
   const setDesc = () => {
     const code = codeFromLabel(skuIn.value);
     if (code && skuIn.value !== code) skuIn.value = code;
-    tr.querySelector(".desc").textContent = code ? productsByCode[code].name : (skuIn.value ? "Not in product list" : "");
+    tr.querySelector(".desc").textContent = code ? productsByCode[code].name : (skuIn.value ? "No está en la lista de productos" : "");
     tr.querySelector(".desc").style.color = code || !skuIn.value ? "" : "var(--bad)";
   };
   skuIn.addEventListener("input", () => { setDesc(); skuSearch(skuIn); });
@@ -421,7 +421,7 @@ function skuSearch(input) {
     const m = $("skuMenu");
     m.innerHTML = sku.items.length
       ? sku.items.map((p, i) => `<div data-i="${i}" class="${i === 0 ? "on" : ""}"><b>${esc(p.code)}</b>${esc(p.name)}</div>`).join("")
-      : '<div class="none">No matching SKU</div>';
+      : '<div class="none">Ningún SKU coincide</div>';
     const rc = input.getBoundingClientRect();
     m.style.left = (rc.left + window.scrollX) + "px";
     m.style.top = (rc.bottom + window.scrollY + 2) + "px";
@@ -473,7 +473,7 @@ function recalc() {
 }
 function resetForm() {
   editing = null;
-  $("formTitle").textContent = "New order";
+  $("formTitle").textContent = "Nuevo pedido";
   $("formStatus").innerHTML = "";
   $("fDate").value = today();
   $("fCustomer").value = "";
@@ -482,22 +482,22 @@ function resetForm() {
   $("formErr").textContent = "";
   $("linesBody").innerHTML = "";
   $("linesBody").appendChild(lineRow());
-  $("cancelEditBtn").textContent = "Clear";
+  $("cancelEditBtn").textContent = "Limpiar";
   recalc();
 }
 $("cancelEditBtn").onclick = () => { const wasEditing = editing; resetForm(); if (wasEditing) openOrder(wasEditing.id); };
 
 function startEdit(o) {
   editing = { id: o.id, order_no: o.order_no };
-  $("formTitle").textContent = `Edit order #${o.order_no}`;
-  $("formStatus").innerHTML = '<span class="pill wait">Editing — every change is logged</span>';
+  $("formTitle").textContent = `Editar pedido #${o.order_no}`;
+  $("formStatus").innerHTML = '<span class="pill wait">Editando — cada cambio queda registrado</span>';
   $("fDate").value = o.order_date;
   $("fCustomer").value = o.customer_name;
   $("fNotes").value = o.notes || "";
   $("fSales").value = o.salesperson_name;
   $("linesBody").innerHTML = "";
   o.lines.forEach(l => $("linesBody").appendChild(lineRow(l)));
-  $("cancelEditBtn").textContent = "Cancel edit";
+  $("cancelEditBtn").textContent = "Cancelar edición";
   $("formErr").textContent = "";
   recalc();
   showTab("new");
@@ -506,7 +506,7 @@ function startEdit(o) {
 $("saveBtn").onclick = async () => {
   $("formErr").textContent = "";
   const customer = $("fCustomer").value.trim();
-  if (!customer) return $("formErr").textContent = "Customer is required.";
+  if (!customer) return $("formErr").textContent = "El cliente es obligatorio.";
   const lines = [];
   for (const [i, tr] of [...$("linesBody").children].entries()) {
     const productText = tr.querySelector(".product").value.trim();
@@ -516,13 +516,13 @@ $("saveBtn").onclick = async () => {
     const unit = tr.querySelector(".unit").value.trim();
     if (!product && !qRaw && !pRaw) continue; // skip blank rows
     const quantity = parseFloat(qRaw), unit_price = parseFloat(pRaw);
-    if (!product) return $("formErr").textContent = `Line ${i + 1}: SKU is required.`;
-    if (!product_code) return $("formErr").textContent = `Line ${i + 1}: SKU is not in the product list.`;
-    if (!(quantity > 0)) return $("formErr").textContent = `Line ${i + 1}: quantity must be more than 0.`;
-    if (!(unit_price >= 0) || pRaw === "") return $("formErr").textContent = `Line ${i + 1}: price is required.`;
+    if (!product) return $("formErr").textContent = `Partida ${i + 1}: el SKU es obligatorio.`;
+    if (!product_code) return $("formErr").textContent = `Partida ${i + 1}: el SKU no está en la lista de productos.`;
+    if (!(quantity > 0)) return $("formErr").textContent = `Partida ${i + 1}: la cantidad debe ser mayor a 0.`;
+    if (!(unit_price >= 0) || pRaw === "") return $("formErr").textContent = `Partida ${i + 1}: el precio es obligatorio.`;
     lines.push({ id: tr.dataset.id || null, product_code, quantity, unit, unit_price });
   }
-  if (!lines.length) return $("formErr").textContent = "Add at least one line.";
+  if (!lines.length) return $("formErr").textContent = "Agrega al menos una partida.";
   $("saveBtn").disabled = true;
   const { data, error } = await sb.rpc("save_order", {
     p_order: { id: editing?.id || null, order_date: $("fDate").value, customer_name: customer, notes: $("fNotes").value },
@@ -531,7 +531,7 @@ $("saveBtn").onclick = async () => {
   $("saveBtn").disabled = false;
   if (error) return $("formErr").textContent = error.message;
   const { data: o } = await sb.from("orders").select("order_no").eq("id", data).single();
-  toast(editing ? `Order #${o?.order_no} updated` : `Order #${o?.order_no} saved`);
+  toast(editing ? `Pedido #${o?.order_no} actualizado` : `Pedido #${o?.order_no} guardado`);
   resetForm();
   openOrder(data);
 };
@@ -565,21 +565,21 @@ async function fetchOrders() {
   return rows;
 }
 async function searchOrders() {
-  $("ordersBody").innerHTML = '<tr><td colspan="9" class="muted">Loading…</td></tr>';
+  $("ordersBody").innerHTML = '<tr><td colspan="9" class="muted">Cargando…</td></tr>';
   lastList = await fetchOrders();
-  $("listCount").textContent = `${lastList.length} order(s) · subtotal ${money(lastList.reduce((s, o) => s + orderTotal(o), 0))} · total w/ IVA ${money(lastList.reduce((s, o) => s + orderTotalIva(o), 0))}`;
+  $("listCount").textContent = `${lastList.length} pedido(s) · subtotal ${money(lastList.reduce((s, o) => s + orderTotal(o), 0))} · total c/IVA ${money(lastList.reduce((s, o) => s + orderTotalIva(o), 0))}`;
   $("ordersBody").innerHTML = lastList.map(o => `
     <tr class="click" data-id="${o.id}">
       <td><b>#${o.order_no}</b></td><td>${esc(o.order_date)}</td><td>${esc(o.customer_name)}</td><td>${esc(o.salesperson_name)}</td>
       <td class="num">${o.lines.length}</td><td class="num">${money(orderTotal(o))}</td><td class="num">${money(orderTotalIva(o))}</td>
       <td>${statusPill(o)}</td><td class="muted">${fmtTs(o.updated_at)}</td>
-    </tr>`).join("") || '<tr><td colspan="9" class="muted">No orders match.</td></tr>';
+    </tr>`).join("") || '<tr><td colspan="9" class="muted">Ningún pedido coincide.</td></tr>';
   $("ordersBody").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => openOrder(tr.dataset.id));
 }
 function statusPill(o) {
-  if (o.deleted_at) return '<span class="pill del">Deleted</span>';
-  if (o.erp_entered) return `<span class="pill ok">In ERP${o.erp_order_ref ? " · " + esc(o.erp_order_ref) : ""}</span>`;
-  return '<span class="pill wait">Pending</span>';
+  if (o.deleted_at) return '<span class="pill del">Eliminado</span>';
+  if (o.erp_entered) return `<span class="pill ok">En ERP${o.erp_order_ref ? " · " + esc(o.erp_order_ref) : ""}</span>`;
+  return '<span class="pill wait">Pendiente</span>';
 }
 $("searchBtn").onclick = searchOrders;
 $("qText").onkeydown = (e) => { if (e.key === "Enter") searchOrders(); };
@@ -626,19 +626,19 @@ async function openOrder(id) {
   current = o;
   $("dTitle").innerHTML = `Order #${o.order_no} ${statusPill(o)}`;
   $("dHead").innerHTML = [
-    ["Date", o.order_date], ["Customer", o.customer_name], ["Salesperson", o.salesperson_name],
-    ["Subtotal", money(orderTotal(o))], ["IVA (16%)", money(iva(orderTotal(o)))], ["Total with IVA", money(orderTotalIva(o))], ["Created", `${fmtTs(o.created_at)} by ${nameOf(o.created_by)}`],
-    ["Last change", `${fmtTs(o.updated_at)} by ${nameOf(o.updated_by)}`],
-    ...(o.erp_entered ? [["Entered in ERP", `${fmtTs(o.erp_entered_at)} by ${nameOf(o.erp_entered_by)}`]] : []),
+    ["Fecha", o.order_date], ["Cliente", o.customer_name], ["Vendedor", o.salesperson_name],
+    ["Subtotal", money(orderTotal(o))], ["IVA (16%)", money(iva(orderTotal(o)))], ["Total c/IVA", money(orderTotalIva(o))], ["Creado", `${fmtTs(o.created_at)} por ${nameOf(o.created_by)}`],
+    ["Último cambio", `${fmtTs(o.updated_at)} por ${nameOf(o.updated_by)}`],
+    ...(o.erp_entered ? [["Capturado en ERP", `${fmtTs(o.erp_entered_at)} por ${nameOf(o.erp_entered_by)}`]] : []),
   ].map(([k, v]) => `<div><label>${k}</label><div>${esc(v)}</div></div>`).join("");
   $("dLines").innerHTML = o.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
-  $("dNotes").textContent = o.notes ? "Notes: " + o.notes : "";
+  $("dNotes").textContent = o.notes ? "Notas: " + o.notes : "";
   const canEdit = !o.deleted_at && (me.is_admin || (!o.erp_entered && o.salesperson_id === me.id));
   $("dEdit").classList.toggle("hidden", !canEdit);
   $("dDelete").classList.toggle("hidden", !canEdit);
   $("dRestore").classList.toggle("hidden", !(me.is_admin && o.deleted_at));
   $("dErpRef").value = o.erp_order_ref || "";
-  $("dMarkErp").textContent = o.erp_entered ? "Update ERP number" : "Mark entered in ERP";
+  $("dMarkErp").textContent = o.erp_entered ? "Actualizar número de ERP" : "Marcar como capturado";
   $("dUnmarkErp").classList.toggle("hidden", !o.erp_entered);
   showTab("detail");
   loadOrderAudit(o.id);
@@ -662,51 +662,53 @@ $("dPrint").onclick = () => {
       <tr><td><b>Total</b></td><td class="num"><b>${money(orderTotalIva(o))}</b></td></tr>
     </table>
     ${o.notes ? `<p style="white-space:pre-wrap; margin-top:14px"><b>Notas:</b> ${esc(o.notes)}</p>` : ""}
-    <p style="margin-top:24px; color:#555; font-size:10px">Impreso ${new Date().toLocaleString()} · ${esc(me.full_name || me.email)}</p>`;
+    <p style="margin-top:24px; color:#555; font-size:10px">Impreso ${new Date().toLocaleString("es-MX")} · ${esc(me.full_name || me.email)}</p>`;
   window.print();
 };
 $("dEdit").onclick = () => startEdit(current);
 $("dDelete").onclick = async () => {
-  if (!confirm(`Delete order #${current.order_no}? It stays in the audit log and an admin can restore it.`)) return;
+  if (!confirm(`¿Eliminar el pedido #${current.order_no}? Queda en la bitácora y un administrador puede restaurarlo.`)) return;
   const { error } = await sb.from("orders").update({ deleted_at: new Date().toISOString() }).eq("id", current.id);
   if (error) return toast(error.message);
-  toast(`Order #${current.order_no} deleted`);
+  toast(`Pedido #${current.order_no} eliminado`);
   showTab("list");
 };
 $("dRestore").onclick = async () => {
   const { error } = await sb.from("orders").update({ deleted_at: null }).eq("id", current.id);
   if (error) return toast(error.message);
-  toast("Restored"); openOrder(current.id);
+  toast("Restaurado"); openOrder(current.id);
 };
 $("dMarkErp").onclick = async () => {
   const { error } = await sb.from("orders").update({ erp_entered: true, erp_order_ref: $("dErpRef").value.trim() || null }).eq("id", current.id);
   if (error) return toast(error.message);
-  toast(`Order #${current.order_no} marked as entered in ERP`); openOrder(current.id);
+  toast(`Pedido #${current.order_no} marcado como capturado en ERP`); openOrder(current.id);
 };
 $("dUnmarkErp").onclick = async () => {
   const { error } = await sb.from("orders").update({ erp_entered: false }).eq("id", current.id);
   if (error) return toast(error.message);
-  toast("ERP mark removed"); openOrder(current.id);
+  toast("Marca de ERP quitada"); openOrder(current.id);
 };
 
+const ACTION_ES = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Eliminación", RESTORE: "Restauración", ERP_ENTERED: "Capturado en ERP", ERP_UNMARKED: "Marca de ERP quitada" };
+const FIELD_ES = { customer_name: "cliente", order_date: "fecha", notes: "notas", product: "descripción", product_code: "SKU", quantity: "cantidad", unit: "unidad", unit_price: "precio", line_no: "partida", erp_order_ref: "núm. ERP", erp_entered: "capturado", salesperson_id: "vendedor", salesperson_name: "vendedor", deleted_at: "eliminado" };
 function describeChange(a) {
   if (a.action === "INSERT") {
-    if (a.table_name === "orders") return `Created order for <b>${esc(a.new_data.customer_name)}</b>`;
-    const n = a.new_data; return `Added line ${n.line_no}: ${esc(n.product)} — ${qtyFmt(n.quantity)} ${esc(n.unit)} @ ${money(n.unit_price)}`;
+    if (a.table_name === "orders") return `Creó el pedido para <b>${esc(a.new_data.customer_name)}</b>`;
+    const n = a.new_data; return `Agregó la partida ${n.line_no}: ${esc(n.product)} — ${qtyFmt(n.quantity)} ${esc(n.unit)} @ ${money(n.unit_price)}`;
   }
-  if (a.action === "DELETE") return a.table_name === "orders" ? "Deleted order" : `Removed line: ${esc(a.old_data.product)}`;
-  if (a.action === "RESTORE") return "Restored order";
-  if (a.action === "ERP_ENTERED") return `Marked entered in ERP${a.new_data.erp_order_ref ? " (" + esc(a.new_data.erp_order_ref) + ")" : ""}`;
-  if (a.action === "ERP_UNMARKED") return "Removed ERP mark";
+  if (a.action === "DELETE") return a.table_name === "orders" ? "Eliminó el pedido" : `Quitó la partida: ${esc(a.old_data.product)}`;
+  if (a.action === "RESTORE") return "Restauró el pedido";
+  if (a.action === "ERP_ENTERED") return `Marcó como capturado en ERP${a.new_data.erp_order_ref ? " (" + esc(a.new_data.erp_order_ref) + ")" : ""}`;
+  if (a.action === "ERP_UNMARKED") return "Quitó la marca de ERP";
   const skip = new Set(["line_total", "updated_at", "updated_by", "deleted_by", "erp_entered_at", "erp_entered_by"]);
-  const prefix = a.table_name === "order_lines" ? `Line ${a.new_data.line_no}: ` : "";
+  const prefix = a.table_name === "order_lines" ? `Partida ${a.new_data.line_no}: ` : "";
   return prefix + (a.changed_fields || []).filter(f => !skip.has(f))
-    .map(f => `${f} <code>${esc(a.old_data[f])}</code> → <code>${esc(a.new_data[f])}</code>`).join(", ");
+    .map(f => `${FIELD_ES[f] || f} <code>${esc(a.old_data[f])}</code> → <code>${esc(a.new_data[f])}</code>`).join(", ");
 }
 async function loadOrderAudit(orderId) {
   const { data, error } = await sb.from("audit_log").select("*").eq("order_id", orderId).order("id");
   if (error) return $("dAudit").textContent = error.message;
-  $("dAudit").innerHTML = data.map(a => `<div class="audit-entry"><span class="muted">${fmtTs(a.changed_at)} · ${esc(a.changed_by_email || nameOf(a.changed_by))}</span><br>${describeChange(a)}</div>`).join("") || '<p class="muted">No history.</p>';
+  $("dAudit").innerHTML = data.map(a => `<div class="audit-entry"><span class="muted">${fmtTs(a.changed_at)} · ${esc(a.changed_by_email || nameOf(a.changed_by))}</span><br>${describeChange(a)}</div>`).join("") || '<p class="muted">Sin historial.</p>';
 }
 
 // ---------------------------------------------------------------- audit tab (admin)
@@ -723,9 +725,9 @@ async function fetchAudit() {
 }
 async function searchAudit() {
   lastAudit = await fetchAudit();
-  $("aCount").textContent = `${lastAudit.length} entr${lastAudit.length === 1 ? "y" : "ies"}`;
-  $("aBody").innerHTML = lastAudit.map(a => `<tr class="click" data-id="${a.order_id}"><td class="muted" style="white-space:nowrap">${fmtTs(a.changed_at)}</td><td>${esc(a.changed_by_email || nameOf(a.changed_by))}</td><td>#${a.order_no ?? ""}</td><td>${a.table_name === "orders" ? "order" : "line"}</td><td>${a.action}</td><td>${describeChange(a)}</td></tr>`).join("")
-    || '<tr><td colspan="6" class="muted">No entries.</td></tr>';
+  $("aCount").textContent = `${lastAudit.length} registro${lastAudit.length === 1 ? "" : "s"}`;
+  $("aBody").innerHTML = lastAudit.map(a => `<tr class="click" data-id="${a.order_id}"><td class="muted" style="white-space:nowrap">${fmtTs(a.changed_at)}</td><td>${esc(a.changed_by_email || nameOf(a.changed_by))}</td><td>#${a.order_no ?? ""}</td><td>${a.table_name === "orders" ? "pedido" : "partida"}</td><td>${ACTION_ES[a.action] || a.action}</td><td>${describeChange(a)}</td></tr>`).join("")
+    || '<tr><td colspan="6" class="muted">Sin registros.</td></tr>';
   $("aBody").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => openOrder(tr.dataset.id));
 }
 $("aSearch").onclick = searchAudit;
@@ -746,13 +748,13 @@ async function loadUsers() {
   $("uBody").innerHTML = (data || []).map(p => `
     <tr data-id="${p.id}">
       <td>${esc(p.full_name)}</td><td>${esc(p.email)}</td>
-      <td>${p.is_admin ? "Admin" : "Salesperson"}</td>
-      <td>${p.active ? '<span class="pill ok">Active</span>' : '<span class="pill del">Disabled</span>'}</td>
+      <td>${p.is_admin ? "Administrador" : "Vendedor"}</td>
+      <td>${p.active ? '<span class="pill ok">Activo</span>' : '<span class="pill del">Desactivado</span>'}</td>
       <td class="row">
-        ${p.id === me.id ? '<span class="muted">you</span>' : `
-        <button class="btn small" data-act="active">${p.active ? "Disable" : "Enable"}</button>
-        <button class="btn small" data-act="admin">${p.is_admin ? "Make salesperson" : "Make admin"}</button>
-        <button class="btn small" data-act="pw">Set password</button>`}
+        ${p.id === me.id ? '<span class="muted">tú</span>' : `
+        <button class="btn small" data-act="active">${p.active ? "Desactivar" : "Activar"}</button>
+        <button class="btn small" data-act="admin">${p.is_admin ? "Hacer vendedor" : "Hacer administrador"}</button>
+        <button class="btn small" data-act="pw">Cambiar contraseña</button>`}
       </td>
     </tr>`).join("");
   $("uBody").querySelectorAll("button").forEach(b => b.onclick = async () => {
@@ -761,10 +763,10 @@ async function loadUsers() {
     if (b.dataset.act === "active") ({ error } = await sb.from("profiles").update({ active: !p.active }).eq("id", id));
     if (b.dataset.act === "admin") ({ error } = await sb.from("profiles").update({ is_admin: !p.is_admin }).eq("id", id));
     if (b.dataset.act === "pw") {
-      const pw = prompt(`New password for ${p.email} (8+ characters):`);
+      const pw = prompt(`Nueva contraseña para ${p.email} (mín. 8 caracteres):`);
       if (!pw) return;
       ({ error } = await callAdmin({ action: "set_password", user_id: id, password: pw }));
-      if (!error) toast("Password updated");
+      if (!error) toast("Contraseña actualizada");
     }
     if (error) return toast(error.message || String(error));
     loadUsers();
@@ -785,7 +787,7 @@ function loadScript(src) {
 $("pImport").onclick = async () => {
   $("pErr").textContent = "";
   const f = $("pFile").files[0];
-  if (!f) return $("pErr").textContent = "Choose a file first.";
+  if (!f) return $("pErr").textContent = "Primero elige un archivo.";
   $("pImport").disabled = true;
   try {
     if (!window.XLSX) await loadScript("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js");
@@ -798,13 +800,13 @@ $("pImport").onclick = async () => {
       if (code && name) seen.set(code, { code, name, category: String(o.cse_prod ?? "").trim(), erp_unit: String(o.uni_med ?? "").trim(), active: true });
     });
     const list = [...seen.values()];
-    if (!list.length) throw new Error("No rows with cve_prod and desc_prod found.");
+    if (!list.length) throw new Error("No se encontraron filas con cve_prod y desc_prod.");
     for (let i = 0; i < list.length; i += 500) {
       const { error } = await sb.from("products").upsert(list.slice(i, i + 500), { onConflict: "code" });
       if (error) throw error;
     }
     await loadProducts();
-    toast(`Imported ${list.length} products`);
+    toast(`Se importaron ${list.length} productos`);
   } catch (e) { $("pErr").textContent = e.message || String(e); }
   $("pImport").disabled = false;
 };
@@ -814,7 +816,7 @@ $("uCreate").onclick = async () => {
   const { error } = await callAdmin({ action: "create", full_name: $("uName").value, email: $("uEmail").value, password: $("uPass").value, is_admin: $("uRole").value === "1" });
   $("uCreate").disabled = false;
   if (error) return $("uErr").textContent = error.message;
-  toast("User created");
+  toast("Usuario creado");
   ["uName", "uEmail", "uPass"].forEach(i => $(i).value = "");
   loadUsers(); loadProfiles();
 };
