@@ -624,7 +624,7 @@ async function openOrder(id) {
   if (error) return toast(error.message);
   o.lines = (o.order_lines || []).filter(l => !l.deleted_at).sort((a, b) => a.line_no - b.line_no);
   current = o;
-  $("dTitle").innerHTML = `Order #${o.order_no} ${statusPill(o)}`;
+  $("dTitle").innerHTML = `Pedido #${o.order_no} ${statusPill(o)}`;
   $("dHead").innerHTML = [
     ["Fecha", o.order_date], ["Cliente", o.customer_name], ["Vendedor", o.salesperson_name],
     ["Subtotal", money(orderTotal(o))], ["IVA (16%)", money(iva(orderTotal(o)))], ["Total c/IVA", money(orderTotalIva(o))], ["Creado", `${fmtTs(o.created_at)} por ${nameOf(o.created_by)}`],
