@@ -167,6 +167,7 @@
           <button class="btn primary" id="searchBtn">Aplicar filtros</button>
           <button class="btn" id="csvOrdersBtn">Exportar CSV (pedidos)</button>
           <button class="btn" id="csvLinesBtn">Exportar CSV (partidas)</button>
+          <button class="btn admin-only" id="csvSaiBtn" title="Todos los pedidos, sin importar los filtros">Exportar todos con remisión SAI</button>
           <span class="spacer"></span><span id="listCount" class="muted"></span>
         </div>
       </div>
@@ -200,7 +201,7 @@
         <div class="card" id="dErpCard" style="background:#f8fafc; margin:12px 0 0">
           <h3 style="margin-top:0">Captura en ERP</h3>
           <div class="row">
-            <div style="flex:1; min-width:200px"><label>Número de pedido en ERP</label><input id="dErpRef" placeholder="Número asignado en el ERP"></div>
+            <div style="flex:1; min-width:200px"><label>Número de remisión en SAI</label><input id="dErpRef" placeholder="Remisión asignada en SAI"></div>
             <button class="btn primary" id="dMarkErp" style="align-self:flex-end">Marcar como capturado</button>
             <button class="btn" id="dUnmarkErp" style="align-self:flex-end">Quitar marca de ERP</button>
           </div>
@@ -350,7 +351,7 @@ function codeFromLabel(text) {
 async function loadProducts() {
   const all = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from("products").select("code, name, category").eq("active", true).order("code").range(from, from + 999);
+    const { data, error } = await sb.from("products").select("code, name, category, price_kgs, price_piezas").eq("active", true).order("code").range(from, from + 999);
     if (error) { toast(error.message); break; }
     all.push(...data);
     if (data.length < 1000) break;
@@ -424,6 +425,21 @@ function lineRow(l = {}) {
   skuIn.addEventListener("blur", () => setTimeout(() => { if (sku.input === skuIn) skuClose(); setDesc(); }, 150));
   skuIn.addEventListener("keydown", (e) => skuKey(e, skuIn));
   skuIn._setDesc = setDesc;
+  // Autofill price from the product list for the chosen unit; never overwrite a price typed by hand
+  const priceIn = tr.querySelector(".unit_price"), unitSel = tr.querySelector(".unit");
+  priceIn.dataset.auto = l.unit_price == null ? "1" : "";
+  priceIn.addEventListener("input", () => { priceIn.dataset.auto = ""; });
+  const fillPrice = () => {
+    if (priceIn.dataset.auto !== "1" && priceIn.value !== "") return;
+    const p = productsByCode[codeFromLabel(skuIn.value) || ""];
+    const v = p ? (unitSel.value === "KGS" ? p.price_kgs : p.price_piezas) : null;
+    priceIn.value = v != null ? Number(v) : "";
+    priceIn.dataset.auto = "1";
+    recalc();
+  };
+  skuIn._fillPrice = fillPrice;
+  unitSel.addEventListener("change", fillPrice);
+  skuIn.addEventListener("blur", () => setTimeout(fillPrice, 160));
   // Enter in the price field of the last line adds a new line
   tr.querySelector(".unit_price").onkeydown = (e) => {
     if (e.key === "Enter") { e.preventDefault(); if (tr === $("linesBody").lastElementChild) addLine(); }
@@ -465,6 +481,7 @@ function skuPick(i) {
   input.value = p.code;
   skuClose();
   input._setDesc && input._setDesc();
+  input._fillPrice && input._fillPrice();
   const q = input.closest("tr").querySelector(".quantity");
   q && q.focus();
 }
@@ -610,7 +627,7 @@ async function searchOrders() {
 }
 function statusPill(o) {
   if (o.deleted_at) return '<span class="pill del">Eliminado</span>';
-  if (o.erp_entered) return `<span class="pill ok">En ERP${o.erp_order_ref ? " · " + esc(o.erp_order_ref) : ""}</span>`;
+  if (o.erp_entered) return `<span class="pill ok">En ERP${o.erp_order_ref ? " · Rem. " + esc(o.erp_order_ref) : ""}</span>`;
   return '<span class="pill wait">Pendiente</span>';
 }
 $("searchBtn").onclick = searchOrders;
@@ -650,6 +667,26 @@ $("csvLinesBtn").onclick = async () => {
   ]));
 };
 
+$("csvSaiBtn").onclick = async () => {
+  if (!adminUI()) return;
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from("orders").select("*, order_lines(*)").order("order_no").range(from, from + 999);
+    if (error) { toast(error.message); return; }
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  const rows = all.map(o => ({ ...o, lines: (o.order_lines || []).filter(l => !l.deleted_at) }));
+  download(`pedidos-remision-sai-${stamp()}.csv`, csv(rows, [
+    ["Pedido", o => o.order_no], ["Fecha", o => o.order_date], ["Cliente", o => o.customer_name], ["Vendedor", o => o.salesperson_name],
+    ["Partidas", o => o.lines.length], ["Subtotal", o => orderTotal(o).toFixed(2)], ["IVA 16%", o => iva(orderTotal(o)).toFixed(2)], ["Total c/IVA", o => orderTotalIva(o).toFixed(2)],
+    ["Capturado en SAI", o => o.erp_entered ? "Sí" : "No"], ["Número de remisión en SAI", o => o.erp_order_ref],
+    ["Fecha de captura", o => o.erp_entered_at ? fmtTs(o.erp_entered_at) : ""], ["Capturó", o => o.erp_entered_by ? nameOf(o.erp_entered_by) : ""],
+    ["Cancelado", o => o.deleted_at ? "Sí" : "No"],
+  ]));
+  toast(`${rows.length} pedidos exportados`);
+};
+
 // ---------------------------------------------------------------- detail
 async function openOrder(id) {
   const { data: o, error } = await sb.from("orders").select("*, order_lines(*)").eq("id", id).single();
@@ -670,7 +707,7 @@ async function openOrder(id) {
   $("dDelete").classList.toggle("hidden", !canEdit);
   $("dRestore").classList.toggle("hidden", !(adminUI() && o.deleted_at));
   $("dErpRef").value = o.erp_order_ref || "";
-  $("dMarkErp").textContent = o.erp_entered ? "Actualizar número de ERP" : "Marcar como capturado";
+  $("dMarkErp").textContent = o.erp_entered ? "Actualizar número de remisión" : "Marcar como capturado";
   $("dUnmarkErp").classList.toggle("hidden", !o.erp_entered);
   $("dErpCard").classList.toggle("hidden", !!o.deleted_at || !(adminUI() || o.salesperson_id === uidUI()));
   showTab("detail");
@@ -682,7 +719,7 @@ $("dPrint").onclick = () => {
   $("printSheet").innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:flex-start">
       <div><h1>Pedido #${o.order_no}</h1><div>Fecha: ${esc(o.order_date)}</div></div>
-      <div style="text-align:right">${o.deleted_at ? "<b>CANCELADO</b><br>" : ""}${o.erp_entered ? `ERP: ${esc(o.erp_order_ref || "capturado")}` : ""}</div>
+      <div style="text-align:right">${o.deleted_at ? "<b>CANCELADO</b><br>" : ""}${o.erp_entered ? `Remisión SAI: ${esc(o.erp_order_ref || "capturado")}` : ""}</div>
     </div>
     <div style="margin-top:10px"><b>Cliente:</b> ${esc(o.customer_name)}<br><b>Vendedor:</b> ${esc(o.salesperson_name)}</div>
     <table>
@@ -735,7 +772,7 @@ function describeChange(a) {
   }
   if (a.action === "DELETE") return a.table_name === "orders" ? "Eliminó el pedido" : `Quitó la partida: ${esc(a.old_data.product)}`;
   if (a.action === "RESTORE") return "Restauró el pedido";
-  if (a.action === "ERP_ENTERED") return `Marcó como capturado en ERP${a.new_data.erp_order_ref ? " (" + esc(a.new_data.erp_order_ref) + ")" : ""}`;
+  if (a.action === "ERP_ENTERED") return `Marcó como capturado en ERP${a.new_data.erp_order_ref ? " (remisión SAI " + esc(a.new_data.erp_order_ref) + ")" : ""}`;
   if (a.action === "ERP_UNMARKED") return "Quitó la marca de ERP";
   const skip = new Set(["line_total", "updated_at", "updated_by", "deleted_by", "erp_entered_at", "erp_entered_by"]);
   const prefix = a.table_name === "order_lines" ? `Partida ${a.new_data.line_no}: ` : "";
