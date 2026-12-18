@@ -56,10 +56,10 @@
   @media print {
     body { background:#fff; }
     body > *:not(#printSheet) { display:none !important; }
-    /* Plain-text layout for dot-matrix printers (Epson FX): 96 columns of Courier 9.5pt (about 7.6in wide)
+    /* Plain-text layout for dot-matrix printers (Epson FX): 80 columns of bold Courier 11pt (about 7.3in wide)
        on 8.5" paper, solid black, no shading or rules so the printer doesn't render graphics. */
     #printSheet { display:block; color:#000; }
-    #printSheet pre { font-family:"Courier New", Courier, monospace; font-size:9.5pt; line-height:1.2; margin:0; color:#000; white-space:pre; }
+    #printSheet pre { font-family:"Courier New", Courier, monospace; font-size:11pt; font-weight:bold; line-height:1.25; margin:0; color:#000; white-space:pre; }
     @page { size: 8.5in 11in; margin: 0.3in 0.35in 0.4in 0.35in; }
   }
   @media (max-width: 700px) {
@@ -718,14 +718,14 @@ async function openOrder(id) {
 }
 $("dBack").onclick = () => showTab("list");
 $("dPrint").onclick = () => {
-  const o = current, sub = orderTotal(o), W = 96;
+  const o = current, sub = orderTotal(o), W = 80;
   const L = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(0, n) : t + " ".repeat(n - t.length); };
   const R = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(-n) : " ".repeat(n - t.length) + t; };
   const wrap = (t, n) => { const out = []; let cur = ""; for (const w of String(t ?? "").split(/\s+/)) { if ((cur + " " + w).trim().length > n) { if (cur) out.push(cur); cur = w.slice(0, n); } else cur = (cur + " " + w).trim(); } if (cur) out.push(cur); return out.length ? out : [""]; };
   const both = (a, b) => a + " ".repeat(Math.max(1, W - a.length - b.length)) + b;
   const eq = "=".repeat(W), dash = "-".repeat(W);
-  // columns: # 3, SKU 16, Descripción 30, Cantidad 9, Unidad 6, Precio 12, Importe 14 (+6 spaces = 96)
-  const row = (a, b, c, d, e, f, g) => [R(a, 3), L(b, 16), L(c, 30), R(d, 9), L(e, 6), R(f, 12), R(g, 14)].join(" ");
+  // columns: # 2, SKU 14, Descripción 22, Cantidad 7 + Unidad 6, Precio 11, Importe 12 (+6 spaces = 80)
+  const row = (a, b, c, d, e, f, g) => [R(a, 2), L(b, 14), L(c, 22), R(d, 7), L(e, 6), R(f, 11), R(g, 12)].join(" ");
   const out = [];
   out.push(both(`PEDIDO #${o.order_no}`, `FECHA: ${o.order_date}`));
   if (o.deleted_at) out.push(both("", "*** CANCELADO ***"));
@@ -734,10 +734,10 @@ $("dPrint").onclick = () => {
   wrap(`CLIENTE:  ${o.customer_name}`, W).forEach(x => out.push(x));
   out.push(`VENDEDOR: ${o.salesperson_name}`);
   out.push(dash);
-  out.push(row("#", "SKU", "DESCRIPCION", "CANTIDAD", "UNIDAD", "PRECIO UNIT.", "IMPORTE"));
+  out.push(row("#", "SKU", "DESCRIPCION", "CANT.", "UNIDAD", "PRECIO", "IMPORTE"));
   out.push(dash);
   for (const l of o.lines) {
-    const d = wrap(l.product, 30);
+    const d = wrap(l.product, 22);
     out.push(row(l.line_no, l.product_code || "", d[0], qtyFmt(l.quantity), l.unit, money(l.unit_price), money(l.line_total)));
     d.slice(1).forEach(x => out.push(row("", "", x, "", "", "", "")));
   }
