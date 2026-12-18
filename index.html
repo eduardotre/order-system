@@ -191,7 +191,7 @@
           <tbody id="dLines"></tbody>
         </table></div>
         <p id="dNotes" style="white-space:pre-wrap"></p>
-        <div class="card admin-only" style="background:#f8fafc; margin:12px 0 0">
+        <div class="card" id="dErpCard" style="background:#f8fafc; margin:12px 0 0">
           <h3 style="margin-top:0">Captura en ERP</h3>
           <div class="row">
             <div style="flex:1; min-width:200px"><label>Número de pedido en ERP</label><input id="dErpRef" placeholder="Número asignado en el ERP"></div>
@@ -640,6 +640,7 @@ async function openOrder(id) {
   $("dErpRef").value = o.erp_order_ref || "";
   $("dMarkErp").textContent = o.erp_entered ? "Actualizar número de ERP" : "Marcar como capturado";
   $("dUnmarkErp").classList.toggle("hidden", !o.erp_entered);
+  $("dErpCard").classList.toggle("hidden", !!o.deleted_at || !(me.is_admin || o.salesperson_id === me.id));
   showTab("detail");
   loadOrderAudit(o.id);
 }
