@@ -124,6 +124,8 @@
           <div><label>Fecha del pedido</label><input id="fDate" type="date"></div>
           <div style="grid-column: span 2"><label>Cliente *</label><input id="fCustomer" maxlength="200" placeholder="Nombre o cuenta del cliente"></div>
           <div><label>Vendedor</label><input id="fSales" disabled></div>
+          <div><label>Entrega *</label><select id="fDelivery"><option value="RECOGE">Cliente recoge</option><option value="ENVIO">Envío</option></select></div>
+          <div id="fAddrBox" class="hidden" style="grid-column: span 3"><label>Dirección de envío *</label><textarea id="fAddress" maxlength="500" rows="2" placeholder="Calle y número, colonia, ciudad, C.P., referencias"></textarea></div>
         </div>
         <h3>Partidas</h3>
         <p id="noProducts" class="err hidden">La lista de productos está vacía. Un administrador debe importarla: Usuarios → Lista de productos → elegir el archivo de Excel → Importar.</p>
@@ -284,7 +286,7 @@ const money = (n) => Number(n || 0).toLocaleString("es-MX", { minimumFractionDig
 const qtyFmt = (n) => Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: 4 });
 const fmtTs = (t) => t ? new Date(t).toLocaleString("es-MX") : "";
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-const LIMIT_ES = { orders_customer_name_len: "El cliente admite máximo 200 caracteres.", orders_notes_len: "Las notas admiten máximo 2000 caracteres.",
+const LIMIT_ES = { orders_shipping_address_required: "Escribe la dirección de envío.", orders_shipping_address_len: "La dirección admite máximo 500 caracteres.", orders_customer_name_len: "El cliente admite máximo 200 caracteres.", orders_notes_len: "Las notas admiten máximo 2000 caracteres.",
   orders_erp_order_ref_len: "La remisión admite máximo 60 caracteres.", order_lines_quantity_max: "La cantidad es demasiado grande.",
   order_lines_unit_price_max: "El precio es demasiado grande.", profiles_full_name_len: "El nombre admite máximo 120 caracteres." };
 const friendly = (m) => { m = String(m ?? ""); const k = Object.keys(LIMIT_ES).find(k => m.includes(k)); return k ? LIMIT_ES[k] : m; };
@@ -507,6 +509,7 @@ $("skuMenu").addEventListener("mousedown", (e) => {
 
 function addLine() { const tr = lineRow(); $("linesBody").appendChild(tr); recalc(); tr.querySelector(".product").focus(); }
 $("addLineBtn").onclick = addLine;
+$("fDelivery").onchange = () => { const env = $("fDelivery").value === "ENVIO"; $("fAddrBox").classList.toggle("hidden", !env); if (env) $("fAddress").focus(); };
 function recalc() {
   let sum = 0;
   [...$("linesBody").children].forEach((tr, i) => {
@@ -527,6 +530,7 @@ function resetForm() {
   $("fDate").value = today();
   $("fCustomer").value = "";
   $("fNotes").value = "";
+  $("fDelivery").value = "RECOGE"; $("fAddress").value = ""; $("fAddrBox").classList.add("hidden");
   $("fSales").value = viewAs ? (viewAs.full_name || viewAs.email) : (me.full_name || me.email);
   $("formErr").textContent = "";
   $("linesBody").innerHTML = "";
@@ -543,6 +547,8 @@ function startEdit(o) {
   $("fDate").value = o.order_date;
   $("fCustomer").value = o.customer_name;
   $("fNotes").value = o.notes || "";
+  $("fDelivery").value = o.delivery_method || "RECOGE"; $("fAddress").value = o.shipping_address || "";
+  $("fAddrBox").classList.toggle("hidden", $("fDelivery").value !== "ENVIO");
   $("fSales").value = o.salesperson_name;
   $("linesBody").innerHTML = "";
   o.lines.forEach(l => $("linesBody").appendChild(lineRow(l)));
@@ -573,9 +579,12 @@ $("saveBtn").onclick = async () => {
     lines.push({ id: tr.dataset.id || null, product_code, quantity, unit, unit_price });
   }
   if (!lines.length) return $("formErr").textContent = "Agrega al menos una partida.";
+  const delivery = $("fDelivery").value, address = $("fAddress").value.trim();
+  if (delivery === "ENVIO" && !address) { $("fAddress").focus(); return $("formErr").textContent = "Escribe la dirección de envío."; }
   $("saveBtn").disabled = true;
   const { data, error } = await sb.rpc("save_order", {
-    p_order: { id: editing?.id || null, order_date: $("fDate").value, customer_name: customer, notes: $("fNotes").value },
+    p_order: { id: editing?.id || null, order_date: $("fDate").value, customer_name: customer, notes: $("fNotes").value,
+      delivery_method: delivery, shipping_address: delivery === "ENVIO" ? address : null },
     p_lines: lines,
   });
   $("saveBtn").disabled = false;
@@ -652,7 +661,8 @@ $("csvOrdersBtn").onclick = async () => {
   download(`orders-${stamp()}.csv`, csv(rows, [
     ["order_no", o => o.order_no], ["order_date", o => o.order_date], ["customer", o => o.customer_name],
     ["salesperson", o => o.salesperson_name], ["line_count", o => o.lines.length], ["subtotal", o => orderTotal(o).toFixed(2)], ["iva_16", o => iva(orderTotal(o)).toFixed(2)], ["total_with_iva", o => orderTotalIva(o).toFixed(2)],
-    ["notes", o => o.notes], ["erp_entered", o => o.erp_entered ? "yes" : "no"], ["erp_order_ref", o => o.erp_order_ref],
+    ["notes", o => o.notes], ["delivery", o => o.delivery_method], ["shipping_address", o => o.shipping_address],
+    ["erp_entered", o => o.erp_entered ? "yes" : "no"], ["erp_order_ref", o => o.erp_order_ref],
     ["erp_entered_at", o => o.erp_entered_at], ["deleted", o => o.deleted_at ? "yes" : "no"],
     ["created_at", o => o.created_at], ["created_by", o => nameOf(o.created_by)], ["updated_at", o => o.updated_at], ["updated_by", o => nameOf(o.updated_by)],
     ["order_id", o => o.id],
@@ -665,7 +675,7 @@ $("csvLinesBtn").onclick = async () => {
     ["salesperson", r => r.o.salesperson_name], ["line_no", r => r.l.line_no], ["product_code", r => r.l.product_code], ["product", r => r.l.product],
     ["quantity", r => r.l.quantity], ["unit", r => r.l.unit], ["unit_price", r => r.l.unit_price], ["line_total", r => r.l.line_total],
     ["order_subtotal", r => orderTotal(r.o).toFixed(2)], ["order_iva_16", r => iva(orderTotal(r.o)).toFixed(2)], ["order_total_with_iva", r => orderTotalIva(r.o).toFixed(2)],
-    ["order_notes", r => r.o.notes], ["erp_entered", r => r.o.erp_entered ? "yes" : "no"], ["erp_order_ref", r => r.o.erp_order_ref],
+    ["order_notes", r => r.o.notes], ["delivery", r => r.o.delivery_method], ["shipping_address", r => r.o.shipping_address], ["erp_entered", r => r.o.erp_entered ? "yes" : "no"], ["erp_order_ref", r => r.o.erp_order_ref],
     ["deleted", r => r.o.deleted_at ? "yes" : "no"], ["order_id", r => r.o.id], ["line_id", r => r.l.id],
   ]));
 };
@@ -682,6 +692,7 @@ $("csvSaiBtn").onclick = async () => {
   const rows = all.map(o => ({ ...o, lines: (o.order_lines || []).filter(l => !l.deleted_at) }));
   download(`pedidos-remision-sai-${stamp()}.csv`, csv(rows, [
     ["Pedido", o => o.order_no], ["Fecha", o => o.order_date], ["Cliente", o => o.customer_name], ["Vendedor", o => o.salesperson_name],
+    ["Entrega", o => o.delivery_method === "ENVIO" ? "Envío" : "Cliente recoge"], ["Dirección de envío", o => o.shipping_address],
     ["Partidas", o => o.lines.length], ["Subtotal", o => orderTotal(o).toFixed(2)], ["IVA 16%", o => iva(orderTotal(o)).toFixed(2)], ["Total c/IVA", o => orderTotalIva(o).toFixed(2)],
     ["Capturado en SAI", o => o.erp_entered ? "Sí" : "No"], ["Número de remisión en SAI", o => o.erp_order_ref],
     ["Fecha de captura", o => o.erp_entered_at ? fmtTs(o.erp_entered_at) : ""], ["Capturó", o => o.erp_entered_by ? nameOf(o.erp_entered_by) : ""],
@@ -699,10 +710,12 @@ async function openOrder(id) {
   $("dTitle").innerHTML = `Pedido #${o.order_no} ${statusPill(o)}`;
   $("dHead").innerHTML = [
     ["Fecha", o.order_date], ["Cliente", o.customer_name], ["Vendedor", o.salesperson_name],
+    ["Entrega", o.delivery_method === "ENVIO" ? "Envío" : "Cliente recoge"],
+    ...(o.delivery_method === "ENVIO" ? [["Dirección de envío", o.shipping_address]] : []),
     ["Subtotal", money(orderTotal(o))], ["IVA (16%)", money(iva(orderTotal(o)))], ["Total c/IVA", money(orderTotalIva(o))], ["Creado", `${fmtTs(o.created_at)} por ${nameOf(o.created_by)}`],
     ["Último cambio", `${fmtTs(o.updated_at)} por ${nameOf(o.updated_by)}`],
     ...(o.erp_entered ? [["Capturado en ERP", `${fmtTs(o.erp_entered_at)} por ${nameOf(o.erp_entered_by)}`]] : []),
-  ].map(([k, v]) => `<div><label>${k}</label><div>${esc(v)}</div></div>`).join("");
+  ].map(([k, v]) => `<div><label>${k}</label><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join("");
   $("dLines").innerHTML = o.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
   $("dNotes").textContent = o.notes ? "Notas: " + o.notes : "";
   const canEdit = !o.deleted_at && (adminUI() || (!o.erp_entered && o.salesperson_id === uidUI()));
@@ -733,6 +746,10 @@ $("dPrint").onclick = () => {
   out.push(eq);
   wrap(`CLIENTE:  ${o.customer_name}`, W).forEach(x => out.push(x));
   out.push(`VENDEDOR: ${o.salesperson_name}`);
+  if (o.delivery_method === "ENVIO") {
+    out.push("ENTREGA:   ENVIO");
+    String(o.shipping_address || "").split(/\n/).flatMap(p => wrap(p, W - 11)).forEach((x, i) => out.push((i ? " ".repeat(11) : "DIRECCION: ") + x));
+  } else out.push("ENTREGA:   CLIENTE RECOGE");
   out.push(dash);
   out.push(row("#", "SKU", "DESCRIPCION", "CANT.", "UNIDAD", "PRECIO", "IMPORTE"));
   out.push(dash);
@@ -782,7 +799,7 @@ $("dUnmarkErp").onclick = async () => {
 };
 
 const ACTION_ES = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Eliminación", RESTORE: "Restauración", ERP_ENTERED: "Capturado en ERP", ERP_UNMARKED: "Marca de ERP quitada" };
-const FIELD_ES = { customer_name: "cliente", order_date: "fecha", notes: "notas", product: "descripción", product_code: "SKU", quantity: "cantidad", unit: "unidad", unit_price: "precio", line_no: "partida", erp_order_ref: "núm. ERP", erp_entered: "capturado", salesperson_id: "vendedor", salesperson_name: "vendedor", deleted_at: "eliminado" };
+const FIELD_ES = { delivery_method: "entrega", shipping_address: "dirección de envío", customer_name: "cliente", order_date: "fecha", notes: "notas", product: "descripción", product_code: "SKU", quantity: "cantidad", unit: "unidad", unit_price: "precio", line_no: "partida", erp_order_ref: "núm. ERP", erp_entered: "capturado", salesperson_id: "vendedor", salesperson_name: "vendedor", deleted_at: "eliminado" };
 function describeChange(a) {
   if (a.action === "INSERT") {
     if (a.table_name === "orders") return `Creó el pedido para <b>${esc(a.new_data.customer_name)}</b>`;
