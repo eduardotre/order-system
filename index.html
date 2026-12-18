@@ -159,7 +159,7 @@
         <div class="grid">
           <div><label>Desde</label><input id="qFrom" type="date"></div>
           <div><label>Hasta</label><input id="qTo" type="date"></div>
-          <div><label>Cliente / producto / # pedido / código</label><input id="qText" placeholder="Buscar"></div>
+          <div><label>Cliente / producto / # pedido</label><input id="qText" placeholder="Buscar"></div>
           <div class="admin-only"><label>Vendedor</label><select id="qSales"><option value="">Todos</option></select></div>
           <div><label>Estado en ERP</label>
             <select id="qErp"><option value="open">Pendiente de capturar</option><option value="done">Capturado en ERP</option><option value="">Todos</option></select></div>
@@ -606,25 +606,12 @@ function iva(sub) { return round2(round2(sub) * IVA_RATE); }
 function orderTotal(o) { return round2(o.lines.reduce((s, l) => s + Number(l.line_total || 0), 0)); }
 function orderTotalIva(o) { const sub = orderTotal(o); return round2(sub + iva(sub)); }
 
-// Verification code: SHA-256 of the order's printed content and its last-change time.
-// It identifies the exact saved version; any later edit gives a different code.
-async function orderCode(o) {
-  const canon = JSON.stringify([o.order_no, o.order_date, o.customer_name, o.salesperson_name || "", o.delivery_method || "", o.shipping_address || "",
-    o.notes || "", o.erp_order_ref || "", o.updated_at, o.lines.map(l => [l.line_no, l.product_code || "", l.product, Number(l.quantity), l.unit, Number(l.unit_price)])]);
-  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canon)));
-  const hex = [...h.slice(0, 4)].map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-  return hex.slice(0, 4) + "-" + hex.slice(4);
-}
-const CODE_RE = /^[0-9a-f]{4}-?[0-9a-f]{4}$/i;
 async function fetchOrders() {
-  const codeQuery = CODE_RE.test($("qText").value.trim());
   let q = sb.from("orders").select("*, order_lines(*)").order("order_no", { ascending: false }).limit(5000);
-  if (!codeQuery) {
-    if ($("qFrom").value) q = q.gte("order_date", $("qFrom").value);
-    if ($("qTo").value) q = q.lte("order_date", $("qTo").value);
-    if ($("qErp").value === "open") q = q.eq("erp_entered", false);
-    if ($("qErp").value === "done") q = q.eq("erp_entered", true);
-  }
+  if ($("qFrom").value) q = q.gte("order_date", $("qFrom").value);
+  if ($("qTo").value) q = q.lte("order_date", $("qTo").value);
+  if ($("qErp").value === "open") q = q.eq("erp_entered", false);
+  if ($("qErp").value === "done") q = q.eq("erp_entered", true);
   if (viewAs) q = q.eq("salesperson_id", viewAs.id);
   else if (me.is_admin && $("qSales").value) q = q.eq("salesperson_id", $("qSales").value);
   const del = adminUI() ? $("qDel").value : "no";
@@ -634,11 +621,6 @@ async function fetchOrders() {
   if (error) { toast(error.message); return []; }
   let rows = data.map(o => ({ ...o, lines: (o.order_lines || []).filter(l => !l.deleted_at).sort((a, b) => a.line_no - b.line_no) }));
   const text = $("qText").value.trim().toLowerCase();
-  if (codeQuery) {
-    const want = text.replace("-", "").toUpperCase();
-    const codes = await Promise.all(rows.map(orderCode));
-    return rows.filter((o, i) => codes[i].replace("-", "") === want);
-  }
   if (text) rows = rows.filter(o =>
     String(o.order_no) === text.replace(/^#/, "") ||
     o.customer_name.toLowerCase().includes(text) ||
@@ -728,7 +710,6 @@ async function openOrder(id) {
   const { data: o, error } = await sb.from("orders").select("*, order_lines(*)").eq("id", id).single();
   if (error) return toast(error.message);
   o.lines = (o.order_lines || []).filter(l => !l.deleted_at).sort((a, b) => a.line_no - b.line_no);
-  o._code = await orderCode(o);
   current = o;
   $("dTitle").innerHTML = `Pedido #${o.order_no} ${statusPill(o)}`;
   $("dHead").innerHTML = [
@@ -737,7 +718,6 @@ async function openOrder(id) {
     ...(o.delivery_method === "ENVIO" ? [["Dirección de envío", o.shipping_address]] : []),
     ["Subtotal", money(orderTotal(o))], ["IVA (16%)", money(iva(orderTotal(o)))], ["Total c/IVA", money(orderTotalIva(o))], ["Creado", `${fmtTs(o.created_at)} por ${nameOf(o.created_by)}`],
     ["Último cambio", `${fmtTs(o.updated_at)} por ${nameOf(o.updated_by)}`],
-    ["Código de verificación", o._code],
     ...(o.erp_entered ? [["Capturado en ERP", `${fmtTs(o.erp_entered_at)} por ${nameOf(o.erp_entered_by)}`]] : []),
   ].map(([k, v]) => `<div><label>${k}</label><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join("");
   $("dLines").innerHTML = o.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
@@ -790,8 +770,6 @@ function printLines(o) {
   out.push(eq);
   if (o.notes) { out.push("NOTAS:"); String(o.notes).split(/\r?\n/).forEach(p => wrap(p, W).forEach(x => out.push(x))); out.push(""); }
   out.push("");
-  out.push(`CODIGO DE VERIFICACION: ${o._code}`);
-  out.push("Compare este codigo con el del pedido en el sistema. Si no coincide, la hoja fue alterada.");
   out.push(`Impreso ${new Date().toLocaleString("es-MX")} - ${me.full_name || me.email}`);
   return out;
 }
