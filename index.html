@@ -858,6 +858,19 @@ async function callAdmin(body) {
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Could not load " + src)); document.head.appendChild(s); });
 }
+// Prices from the list (columns uni_med, factor1, prec1, unidad1): per KG and per piece
+function priceFrom(o) {
+  const n = (v) => { const x = parseFloat(String(v ?? "").replace(/[$,\s]/g, "")); return isFinite(x) ? x : 0; };
+  const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  const prec = n(o.prec1), factor = n(o.factor1);
+  const uni = String(o.uni_med ?? "").trim().toUpperCase(), alt = String(o.unidad1 ?? "").trim().toUpperCase();
+  let kg = null, pz = null;
+  if (prec > 0) {
+    if (uni === "KGS") { kg = prec; if (alt === "PIEZA" && factor > 0) pz = prec * factor; }
+    else { pz = prec; if (alt === "KGS" && factor > 0) kg = prec / factor; }
+  }
+  return { price_kgs: kg == null ? null : r2(kg), price_piezas: pz == null ? null : r2(pz) };
+}
 $("pImport").onclick = async () => {
   if (previewBlock()) return;
   $("pErr").textContent = "";
@@ -870,9 +883,10 @@ $("pImport").onclick = async () => {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
     const norm = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.trim().toLowerCase(), v]));
     const seen = new Map();
+    const hasPrices = rows.length && Object.keys(norm(rows[0])).includes("prec1");
     rows.map(norm).forEach(o => {
       const code = String(o.cve_prod ?? "").trim(), name = String(o.desc_prod ?? "").replace(/\s+/g, " ").trim();
-      if (code && name) seen.set(code, { code, name, category: String(o.cse_prod ?? "").trim(), erp_unit: String(o.uni_med ?? "").trim(), active: true });
+      if (code && name) seen.set(code, { code, name, category: String(o.cse_prod ?? "").trim(), erp_unit: String(o.uni_med ?? "").trim(), active: true, ...(hasPrices ? priceFrom(o) : {}) });
     });
     const list = [...seen.values()];
     if (!list.length) throw new Error("No se encontraron filas con cve_prod y desc_prod.");
@@ -881,7 +895,8 @@ $("pImport").onclick = async () => {
       if (error) throw error;
     }
     await loadProducts();
-    toast(`Se importaron ${list.length} productos`);
+    const priced = list.filter(p => p.price_kgs != null || p.price_piezas != null).length;
+    toast(hasPrices ? `Se importaron ${list.length} productos (${priced} con precio)` : `Se importaron ${list.length} productos (sin columna de precios; precios sin cambio)`);
   } catch (e) { $("pErr").textContent = e.message || String(e); }
   $("pImport").disabled = false;
 };
