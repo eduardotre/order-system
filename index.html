@@ -122,7 +122,7 @@
         </div>
         <div class="grid">
           <div><label>Fecha del pedido</label><input id="fDate" type="date"></div>
-          <div style="grid-column: span 2"><label>Cliente *</label><input id="fCustomer" placeholder="Nombre o cuenta del cliente"></div>
+          <div style="grid-column: span 2"><label>Cliente *</label><input id="fCustomer" maxlength="200" placeholder="Nombre o cuenta del cliente"></div>
           <div><label>Vendedor</label><input id="fSales" disabled></div>
         </div>
         <h3>Partidas</h3>
@@ -137,7 +137,7 @@
           <button class="btn" id="addLineBtn">+ Agregar partida</button>
           <div style="text-align:right; line-height:1.7">Subtotal: <b id="fSub">0.00</b><br>IVA (16%): <b id="fIva">0.00</b><br>Total: <span class="tot" id="fTotal">0.00</span></div>
         </div>
-        <div style="margin-top:12px"><label>Notas</label><textarea id="fNotes" placeholder="Entrega, condiciones, orden de compra, lo que necesite el ERP"></textarea></div>
+        <div style="margin-top:12px"><label>Notas</label><textarea id="fNotes" maxlength="2000" placeholder="Entrega, condiciones, orden de compra, lo que necesite el ERP"></textarea></div>
         <div class="row" style="margin-top:14px">
           <button class="btn primary" id="saveBtn">Guardar pedido</button>
           <button class="btn" id="cancelEditBtn">Limpiar</button>
@@ -199,7 +199,7 @@
         <div class="card" id="dErpCard" style="background:#f8fafc; margin:12px 0 0">
           <h3 style="margin-top:0">Captura en ERP</h3>
           <div class="row">
-            <div style="flex:1; min-width:200px"><label>Número de remisión en SAI</label><input id="dErpRef" placeholder="Remisión asignada en SAI"></div>
+            <div style="flex:1; min-width:200px"><label>Número de remisión en SAI</label><input id="dErpRef" maxlength="60" placeholder="Remisión asignada en SAI"></div>
             <button class="btn primary" id="dMarkErp" style="align-self:flex-end">Marcar como capturado</button>
             <button class="btn" id="dUnmarkErp" style="align-self:flex-end">Quitar marca de ERP</button>
           </div>
@@ -246,8 +246,8 @@
       <div class="card">
         <h2>Agregar vendedor</h2>
         <div class="grid">
-          <div><label>Nombre completo</label><input id="uName"></div>
-          <div><label>Correo</label><input id="uEmail" type="email"></div>
+          <div><label>Nombre completo</label><input id="uName" maxlength="120"></div>
+          <div><label>Correo</label><input id="uEmail" type="email" maxlength="254"></div>
           <div><label>Contraseña (mín. 8 caracteres)</label><input id="uPass" type="text"></div>
           <div><label>Rol</label><select id="uRole"><option value="0">Vendedor</option><option value="1">Administrador</option></select></div>
         </div>
@@ -284,7 +284,11 @@ const money = (n) => Number(n || 0).toLocaleString("es-MX", { minimumFractionDig
 const qtyFmt = (n) => Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: 4 });
 const fmtTs = (t) => t ? new Date(t).toLocaleString("es-MX") : "";
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
+const LIMIT_ES = { orders_customer_name_len: "El cliente admite máximo 200 caracteres.", orders_notes_len: "Las notas admiten máximo 2000 caracteres.",
+  orders_erp_order_ref_len: "La remisión admite máximo 60 caracteres.", order_lines_quantity_max: "La cantidad es demasiado grande.",
+  order_lines_unit_price_max: "El precio es demasiado grande.", profiles_full_name_len: "El nombre admite máximo 120 caracteres." };
+const friendly = (m) => { m = String(m ?? ""); const k = Object.keys(LIMIT_ES).find(k => m.includes(k)); return k ? LIMIT_ES[k] : m; };
+function toast(msg, ms = 2600) { msg = friendly(msg); const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
 const nameOf = (id) => profilesById[id]?.full_name || profilesById[id]?.email || (id ? id.slice(0, 8) : "");
 
 // ---------------------------------------------------------------- auth
@@ -404,9 +408,9 @@ function lineRow(l = {}) {
     <td class="muted ln"></td>
     <td class="c-sku"><input class="product" placeholder="SKU" autocomplete="off" spellcheck="false" value="${esc(l.product_code || "")}"></td>
     <td class="c-desc desc">${esc(l.product_code ? (productsByCode[l.product_code]?.name ?? l.product) : (l.product ? l.product + " (re-pick SKU)" : ""))}</td>
-    <td class="c-qty"><input class="quantity" type="number" step="any" min="0" inputmode="decimal" placeholder="Qty" value="${l.quantity ?? ""}" style="text-align:right"></td>
+    <td class="c-qty"><input class="quantity" type="number" step="any" min="0" max="10000000" inputmode="decimal" placeholder="Qty" value="${l.quantity ?? ""}" style="text-align:right"></td>
     <td class="c-unit"><select class="unit">${["KGS","PIEZAS"].map(u => `<option${(l.unit || "PIEZAS") === u ? " selected" : ""}>${u}</option>`).join("")}</select></td>
-    <td class="c-price"><input class="unit_price" type="number" step="any" min="0" inputmode="decimal" placeholder="Price" value="${l.unit_price ?? ""}" style="text-align:right"></td>
+    <td class="c-price"><input class="unit_price" type="number" step="any" min="0" max="100000000" inputmode="decimal" placeholder="Price" value="${l.unit_price ?? ""}" style="text-align:right"></td>
     <td class="c-tot num total"></td>
     <td class="c-x"><button class="btn small danger" title="Remove line">✕</button></td>`;
   tr.querySelector("button").onclick = () => { tr.remove(); if (!$("linesBody").children.length) $("linesBody").appendChild(lineRow()); recalc(); };
@@ -575,7 +579,7 @@ $("saveBtn").onclick = async () => {
     p_lines: lines,
   });
   $("saveBtn").disabled = false;
-  if (error) return $("formErr").textContent = error.message;
+  if (error) return $("formErr").textContent = friendly(error.message);
   const { data: o } = await sb.from("orders").select("order_no").eq("id", data).single();
   toast(editing ? `Pedido #${o?.order_no} actualizado` : `Pedido #${o?.order_no} guardado`);
   resetForm();
@@ -633,7 +637,8 @@ $("qText").onkeydown = (e) => { if (e.key === "Enter") searchOrders(); };
 
 // ---------------------------------------------------------------- CSV
 function csv(rows, cols) {
-  const cell = (v) => { v = v == null ? "" : String(v); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  // Prefix text that a spreadsheet would run as a formula (=, +, -, @, tab, CR) with an apostrophe
+  const cell = (v) => { v = v == null ? "" : String(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   return [cols.map(c => cell(c[0])).join(","), ...rows.map(r => cols.map(c => cell(c[1](r))).join(","))].join("\r\n");
 }
 function download(name, text) {
@@ -919,7 +924,7 @@ $("uCreate").onclick = async () => {
   $("uCreate").disabled = true;
   const { error } = await callAdmin({ action: "create", full_name: $("uName").value, email: $("uEmail").value, password: $("uPass").value, is_admin: $("uRole").value === "1" });
   $("uCreate").disabled = false;
-  if (error) return $("uErr").textContent = error.message;
+  if (error) return $("uErr").textContent = friendly(error.message);
   toast("Usuario creado");
   ["uName", "uEmail", "uPass"].forEach(i => $(i).value = "");
   loadUsers(); loadProfiles();
