@@ -59,8 +59,10 @@
     /* Plain-text layout for dot-matrix printers (Epson FX): 80 columns of bold Courier 11pt (about 7.3in wide)
        on 8.5" paper, solid black, no shading or rules so the printer doesn't render graphics. */
     #printSheet { display:block; color:#000; }
-    #printSheet pre { font-family:"Courier New", Courier, monospace; font-size:11pt; font-weight:bold; line-height:1.25; margin:0; color:#000; white-space:pre; }
-    @page { size: 8.5in 11in; margin: 0.3in 0.35in 0.4in 0.35in; }
+    /* Font size follows the printable width (100vw = page width when printing), so all 80 columns
+       always fit whatever paper the printer driver uses; capped at 12pt. */
+    #printSheet pre { font-family:"Courier New", Courier, monospace; font-size:min(12pt, calc(100vw / 80 / 0.6 * 0.94)); font-weight:bold; line-height:1.25; margin:0; color:#000; white-space:pre; }
+    @page { margin: 0.3in; }
   }
   @media (max-width: 700px) {
     .lines thead { display:none; }
@@ -187,6 +189,7 @@
           <div class="row">
             <button class="btn" id="dBack">← Volver a la lista</button>
             <button class="btn" id="dPrint">Imprimir</button>
+            <button class="btn" id="dPrintTxt" title="Archivo de texto para imprimir con la fuente propia de la Epson (controlador Genérico / Solo texto)">Texto para Epson (.txt)</button>
             <button class="btn" id="dEdit">Editar</button>
             <button class="btn danger" id="dDelete">Eliminar</button>
             <button class="btn admin-only" id="dRestore">Restaurar</button>
@@ -730,8 +733,8 @@ async function openOrder(id) {
   loadOrderAudit(o.id);
 }
 $("dBack").onclick = () => showTab("list");
-$("dPrint").onclick = () => {
-  const o = current, sub = orderTotal(o), W = 80;
+function printLines(o) {
+  const sub = orderTotal(o), W = 80;
   const L = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(0, n) : t + " ".repeat(n - t.length); };
   const R = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(-n) : " ".repeat(n - t.length) + t; };
   const wrap = (t, n) => { const out = []; let cur = ""; for (const w of String(t ?? "").split(/\s+/)) { if ((cur + " " + w).trim().length > n) { if (cur) out.push(cur); cur = w.slice(0, n); } else cur = (cur + " " + w).trim(); } if (cur) out.push(cur); return out.length ? out : [""]; };
@@ -745,7 +748,7 @@ $("dPrint").onclick = () => {
   if (o.erp_entered) out.push(both("", `REMISION SAI: ${o.erp_order_ref || "capturado"}`));
   out.push(eq);
   wrap(`CLIENTE:  ${o.customer_name}`, W).forEach(x => out.push(x));
-  out.push(`VENDEDOR: ${o.salesperson_name}`);
+  out.push(`VENDEDOR: ${o.salesperson_name || nameOf(o.salesperson_id)}`);
   if (o.delivery_method === "ENVIO") {
     out.push("ENTREGA:   ENVIO");
     String(o.shipping_address || "").split(/\n/).flatMap(p => wrap(p, W - 11)).forEach((x, i) => out.push((i ? " ".repeat(11) : "DIRECCION: ") + x));
@@ -767,8 +770,21 @@ $("dPrint").onclick = () => {
   if (o.notes) { out.push("NOTAS:"); String(o.notes).split(/\r?\n/).forEach(p => wrap(p, W).forEach(x => out.push(x))); out.push(""); }
   out.push("");
   out.push(`Impreso ${new Date().toLocaleString("es-MX")} - ${me.full_name || me.email}`);
-  $("printSheet").innerHTML = `<pre>${esc(out.join("\n"))}</pre>`;
+  return out;
+}
+$("dPrint").onclick = () => {
+  $("printSheet").innerHTML = `<pre>${esc(printLines(current).join("\n"))}</pre>`;
   window.print();
+};
+// Plain ASCII text (no accents), CRLF line ends and a form feed at the end, for the Epson's
+// built-in font through the Windows "Generic / Text Only" driver.
+$("dPrintTxt").onclick = () => {
+  const ascii = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ñ/g, "n").replace(/Ñ/g, "N").replace(/[^\x20-\x7E]/g, "?");
+  const text = printLines(current).map(ascii).join("\r\n") + "\r\n\f";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = `pedido-${current.order_no}.txt`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 $("dEdit").onclick = () => startEdit(current);
 $("dDelete").onclick = async () => {
