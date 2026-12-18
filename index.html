@@ -51,6 +51,7 @@
   #skuMenu div b { display:inline-block; min-width:150px; }
   #skuMenu div.on, #skuMenu div:hover { background:#e8effc; }
   #skuMenu .none { color:var(--muted); cursor:default; }
+  #previewBanner.hidden { display:none !important; }
   #printSheet { display:none; }
   @media print {
     body { background:#fff; }
@@ -103,10 +104,15 @@
       <button data-tab="users" class="admin-only">Usuarios</button>
     </nav>
     <span class="spacer"></span>
+    <select id="viewAs" class="admin-real hidden" style="width:auto" title="Ver la app como la ve un vendedor"><option value="">Vista: Administrador</option></select>
     <span id="whoami" class="muted"></span>
     <button class="btn small" id="pwBtn">Cambiar contraseña</button>
     <button class="btn small" id="logoutBtn">Salir</button>
   </header>
+  <div id="previewBanner" class="hidden" style="background:#fff1dc; color:#7a3e00; padding:8px 16px; border-bottom:1px solid #f3d19c; display:flex; gap:12px; align-items:center; flex-wrap:wrap">
+    <span id="previewText"></span>
+    <button class="btn small" id="previewExit">Salir de la vista previa</button>
+  </div>
 
   <main>
     <!-- ======== ORDER FORM (new + edit) ======== -->
@@ -264,7 +270,11 @@
 <script>
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-let me = null;            // profile row
+let me = null;
+let viewAs = null;  // admin preview: profile being impersonated (read-only)
+const adminUI = () => !!me && me.is_admin && !viewAs;
+const uidUI = () => viewAs ? viewAs.id : me.id;
+function previewBlock() { if (!viewAs) return false; toast("Vista previa: las acciones están deshabilitadas"); return true; }            // profile row
 let editing = null;       // {id, order_no} when editing an existing order
 let current = null;       // order shown in detail
 let lastList = [];        // orders from last search (for CSV)
@@ -290,12 +300,19 @@ async function boot() {
   me = data;
   $("loginView").classList.add("hidden");
   $("appView").classList.remove("hidden");
-  $("whoami").textContent = `${me.full_name || me.email}${me.is_admin ? " (admin.)" : ""}`;
-  document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !me.is_admin));
+  $("viewAs").classList.toggle("hidden", !me.is_admin);
+  applyView();
   await loadProfiles();
   await loadProducts();
   resetForm();
   showTab("new");
+}
+function applyView() {
+  const who = viewAs ? viewAs : me;
+  $("whoami").textContent = viewAs ? "" : `${me.full_name || me.email}${me.is_admin ? " (admin.)" : ""}`;
+  document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !adminUI()));
+  $("previewBanner").classList.toggle("hidden", !viewAs);
+  $("previewText").innerHTML = viewAs ? `Vista previa como <b>${esc(who.full_name || who.email)}</b> (vendedor). Solo lectura: no se guarda nada.` : "";
 }
 function showLogin(msg = "") {
   $("appView").classList.add("hidden");
@@ -345,11 +362,24 @@ async function loadProducts() {
   $("noProducts").classList.toggle("hidden", all.length > 0);
 }
 
+$("viewAs").onchange = () => {
+  const id = $("viewAs").value;
+  viewAs = id ? profilesById[id] : null;
+  applyView();
+  resetForm();
+  showTab("list");
+};
+$("previewExit").onclick = () => { $("viewAs").value = ""; $("viewAs").onchange(); };
+
 async function loadProfiles() {
   const { data } = await sb.from("profiles").select("*").order("full_name");
   (data || []).forEach(p => profilesById[p.id] = p);
   if (me.is_admin) {
     $("qSales").innerHTML = '<option value="">Todos</option>' + (data || []).map(p => `<option value="${p.id}">${esc(p.full_name || p.email)}</option>`).join("");
+    const cur = $("viewAs").value;
+    $("viewAs").innerHTML = '<option value="">Vista: Administrador</option>' + (data || []).filter(p => p.active && !p.is_admin)
+      .map(p => `<option value="${p.id}">Ver como: ${esc(p.full_name || p.email)}</option>`).join("");
+    $("viewAs").value = cur;
   }
 }
 
@@ -478,7 +508,7 @@ function resetForm() {
   $("fDate").value = today();
   $("fCustomer").value = "";
   $("fNotes").value = "";
-  $("fSales").value = me.full_name || me.email;
+  $("fSales").value = viewAs ? (viewAs.full_name || viewAs.email) : (me.full_name || me.email);
   $("formErr").textContent = "";
   $("linesBody").innerHTML = "";
   $("linesBody").appendChild(lineRow());
@@ -504,6 +534,7 @@ function startEdit(o) {
 }
 
 $("saveBtn").onclick = async () => {
+  if (previewBlock()) return;
   $("formErr").textContent = "";
   const customer = $("fCustomer").value.trim();
   if (!customer) return $("formErr").textContent = "El cliente es obligatorio.";
@@ -549,8 +580,9 @@ async function fetchOrders() {
   if ($("qTo").value) q = q.lte("order_date", $("qTo").value);
   if ($("qErp").value === "open") q = q.eq("erp_entered", false);
   if ($("qErp").value === "done") q = q.eq("erp_entered", true);
-  if (me.is_admin && $("qSales").value) q = q.eq("salesperson_id", $("qSales").value);
-  const del = me.is_admin ? $("qDel").value : "no";
+  if (viewAs) q = q.eq("salesperson_id", viewAs.id);
+  else if (me.is_admin && $("qSales").value) q = q.eq("salesperson_id", $("qSales").value);
+  const del = adminUI() ? $("qDel").value : "no";
   if (del === "no") q = q.is("deleted_at", null);
   if (del === "only") q = q.not("deleted_at", "is", null);
   const { data, error } = await q;
@@ -633,14 +665,14 @@ async function openOrder(id) {
   ].map(([k, v]) => `<div><label>${k}</label><div>${esc(v)}</div></div>`).join("");
   $("dLines").innerHTML = o.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
   $("dNotes").textContent = o.notes ? "Notas: " + o.notes : "";
-  const canEdit = !o.deleted_at && (me.is_admin || (!o.erp_entered && o.salesperson_id === me.id));
+  const canEdit = !o.deleted_at && (adminUI() || (!o.erp_entered && o.salesperson_id === uidUI()));
   $("dEdit").classList.toggle("hidden", !canEdit);
   $("dDelete").classList.toggle("hidden", !canEdit);
-  $("dRestore").classList.toggle("hidden", !(me.is_admin && o.deleted_at));
+  $("dRestore").classList.toggle("hidden", !(adminUI() && o.deleted_at));
   $("dErpRef").value = o.erp_order_ref || "";
   $("dMarkErp").textContent = o.erp_entered ? "Actualizar número de ERP" : "Marcar como capturado";
   $("dUnmarkErp").classList.toggle("hidden", !o.erp_entered);
-  $("dErpCard").classList.toggle("hidden", !!o.deleted_at || !(me.is_admin || o.salesperson_id === me.id));
+  $("dErpCard").classList.toggle("hidden", !!o.deleted_at || !(adminUI() || o.salesperson_id === uidUI()));
   showTab("detail");
   loadOrderAudit(o.id);
 }
@@ -668,6 +700,7 @@ $("dPrint").onclick = () => {
 };
 $("dEdit").onclick = () => startEdit(current);
 $("dDelete").onclick = async () => {
+  if (previewBlock()) return;
   if (!confirm(`¿Eliminar el pedido #${current.order_no}? Queda en la bitácora y un administrador puede restaurarlo.`)) return;
   const { error } = await sb.from("orders").update({ deleted_at: new Date().toISOString() }).eq("id", current.id);
   if (error) return toast(error.message);
@@ -675,16 +708,19 @@ $("dDelete").onclick = async () => {
   showTab("list");
 };
 $("dRestore").onclick = async () => {
+  if (previewBlock()) return;
   const { error } = await sb.from("orders").update({ deleted_at: null }).eq("id", current.id);
   if (error) return toast(error.message);
   toast("Restaurado"); openOrder(current.id);
 };
 $("dMarkErp").onclick = async () => {
+  if (previewBlock()) return;
   const { error } = await sb.from("orders").update({ erp_entered: true, erp_order_ref: $("dErpRef").value.trim() || null }).eq("id", current.id);
   if (error) return toast(error.message);
   toast(`Pedido #${current.order_no} marcado como capturado en ERP`); openOrder(current.id);
 };
 $("dUnmarkErp").onclick = async () => {
+  if (previewBlock()) return;
   const { error } = await sb.from("orders").update({ erp_entered: false }).eq("id", current.id);
   if (error) return toast(error.message);
   toast("Marca de ERP quitada"); openOrder(current.id);
@@ -786,6 +822,7 @@ function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Could not load " + src)); document.head.appendChild(s); });
 }
 $("pImport").onclick = async () => {
+  if (previewBlock()) return;
   $("pErr").textContent = "";
   const f = $("pFile").files[0];
   if (!f) return $("pErr").textContent = "Primero elige un archivo.";
@@ -812,6 +849,7 @@ $("pImport").onclick = async () => {
   $("pImport").disabled = false;
 };
 $("uCreate").onclick = async () => {
+  if (previewBlock()) return;
   $("uErr").textContent = "";
   $("uCreate").disabled = true;
   const { error } = await callAdmin({ action: "create", full_name: $("uName").value, email: $("uEmail").value, password: $("uPass").value, is_admin: $("uRole").value === "1" });
