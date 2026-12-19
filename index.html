@@ -101,6 +101,8 @@
     <nav id="nav">
       <button data-tab="new" id="navNew">Nuevo pedido</button>
       <button data-tab="list">Pedidos</button>
+      <button data-tab="newquote">Nueva cotización</button>
+      <button data-tab="quotes">Cotizaciones</button>
       <button data-tab="audit" class="admin-only">Bitácora</button>
       <button data-tab="users" class="admin-only">Usuarios</button>
     </nav>
@@ -125,7 +127,8 @@
           <span id="formStatus"></span>
         </div>
         <div class="grid">
-          <div><label>Fecha del pedido</label><input id="fDate" type="date"></div>
+          <div><label id="fDateLbl">Fecha del pedido</label><input id="fDate" type="date"></div>
+          <div class="quote-only hidden"><label>Vigente hasta</label><input id="fValid" type="date"></div>
           <div style="grid-column: span 2"><label>Cliente *</label><input id="fCustomer" maxlength="200" placeholder="Nombre o cuenta del cliente"></div>
           <div><label>Vendedor</label><input id="fSales" disabled></div>
           <div><label>Entrega *</label><select id="fDelivery"><option value="RECOGE">Cliente recoge</option><option value="ENVIO">Envío</option></select></div>
@@ -218,6 +221,69 @@
       </div>
     </section>
 
+    <!-- ======== QUOTE LIST ======== -->
+    <section id="tab-quotes" class="tab hidden">
+      <div class="card">
+        <h2>Cotizaciones</h2>
+        <div class="grid">
+          <div><label>Desde</label><input id="cFrom" type="date"></div>
+          <div><label>Hasta</label><input id="cTo" type="date"></div>
+          <div><label>Cliente / producto / # cotización</label><input id="cText" placeholder="Buscar"></div>
+          <div class="admin-only"><label>Vendedor</label><select id="cSales"><option value="">Todos</option></select></div>
+          <div><label>Estado</label>
+            <select id="cState"><option value="open">Abiertas</option><option value="converted">Convertidas en pedido</option><option value="">Todas</option></select></div>
+          <div class="admin-only"><label>Eliminadas</label>
+            <select id="cDel"><option value="no">Ocultar eliminadas</option><option value="only">Solo eliminadas</option><option value="all">Incluir eliminadas</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="cSearch">Aplicar filtros</button>
+          <button class="btn" id="cNew">+ Nueva cotización</button>
+          <span class="spacer"></span><span id="cCount" class="muted"></span>
+        </div>
+      </div>
+      <div class="card scroll">
+        <table>
+          <thead><tr><th># Cotización</th><th>Fecha</th><th>Vigente hasta</th><th>Cliente</th><th>Vendedor</th><th class="num">Partidas</th><th class="num">Subtotal</th><th class="num">Total c/IVA</th><th>Estado</th><th>Último cambio</th></tr></thead>
+          <tbody id="quotesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ======== QUOTE DETAIL ======== -->
+    <section id="tab-qdetail" class="tab hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 id="qTitle"></h2>
+          <div class="row">
+            <button class="btn" id="qBack">← Volver a la lista</button>
+            <button class="btn" id="qPrint">Imprimir</button>
+            <button class="btn" id="qPrintTxt" title="Archivo de texto para imprimir con la fuente propia de la Epson (controlador Genérico / Solo texto)">Texto para Epson (.txt)</button>
+            <button class="btn" id="qEdit">Editar</button>
+            <button class="btn danger" id="qDelete">Eliminar</button>
+            <button class="btn admin-only" id="qRestore">Restaurar</button>
+          </div>
+        </div>
+        <div id="qHead" class="grid" style="margin:8px 0 12px"></div>
+        <div class="scroll"><table>
+          <thead><tr><th>#</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>Unidad</th><th class="num">Precio unit.</th><th class="num">Importe</th></tr></thead>
+          <tbody id="qLines"></tbody>
+        </table></div>
+        <p id="qNotes" style="white-space:pre-wrap"></p>
+        <div class="card" id="qConvCard" style="background:#f8fafc; margin:12px 0 0">
+          <h3 style="margin-top:0">Convertir en pedido</h3>
+          <div class="row">
+            <span id="qConvText" class="muted" style="flex:1; min-width:220px"></span>
+            <button class="btn primary" id="qConvert">Convertir en pedido</button>
+            <button class="btn" id="qOpenOrder">Ver pedido</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Historial</h3>
+        <div id="qAudit"></div>
+      </div>
+    </section>
+
     <!-- ======== AUDIT LOG ======== -->
     <section id="tab-audit" class="tab hidden">
       <div class="card">
@@ -227,7 +293,7 @@
           <div><label>Desde</label><input id="aFrom" type="date"></div>
           <div><label>Hasta</label><input id="aTo" type="date"></div>
           <div><label># Pedido</label><input id="aOrder" type="number"></div>
-          <div><label>Acción</label><select id="aAction"><option value="">Todas</option><option value="INSERT">Alta</option><option value="UPDATE">Cambio</option><option value="DELETE">Eliminación</option><option value="RESTORE">Restauración</option><option value="ERP_ENTERED">Capturado en ERP</option><option value="ERP_UNMARKED">Marca de ERP quitada</option></select></div>
+          <div><label>Acción</label><select id="aAction"><option value="">Todas</option><option value="INSERT">Alta</option><option value="UPDATE">Cambio</option><option value="DELETE">Eliminación</option><option value="RESTORE">Restauración</option><option value="ERP_ENTERED">Capturado en ERP</option><option value="ERP_UNMARKED">Marca de ERP quitada</option><option value="CONVERTED">Cotización convertida</option></select></div>
         </div>
         <div class="row" style="margin-top:12px">
           <button class="btn primary" id="aSearch">Aplicar filtros</button>
@@ -237,7 +303,7 @@
       </div>
       <div class="card scroll">
         <table>
-          <thead><tr><th>Cuándo</th><th>Quién</th><th># Pedido</th><th>Tabla</th><th>Acción</th><th>Cambios</th></tr></thead>
+          <thead><tr><th>Cuándo</th><th>Quién</th><th>Documento</th><th>Tabla</th><th>Acción</th><th>Cambios</th></tr></thead>
           <tbody id="aBody"></tbody>
         </table>
       </div>
@@ -286,7 +352,9 @@ let viewAs = null;  // admin preview: profile being impersonated (read-only)
 const adminUI = () => !!me && me.is_admin && !viewAs;
 const uidUI = () => viewAs ? viewAs.id : me.id;
 function previewBlock() { if (!viewAs) return false; toast("Vista previa: las acciones están deshabilitadas"); return true; }            // profile row
-let editing = null;       // {id, order_no} when editing an existing order
+let editing = null;       // {id, order_no} or {id, quote_no} when editing an existing order / quote
+let formKind = "order";   // the form captures an "order" or a "quote"
+let currentQuote = null;  // quote shown in quote detail
 let current = null;       // order shown in detail
 let lastList = [];        // orders from last search (for CSV)
 const profilesById = {};
@@ -298,7 +366,9 @@ const fmtTs = (t) => t ? new Date(t).toLocaleString("es-MX") : "";
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const LIMIT_ES = { orders_shipping_address_required: "Escribe la dirección de envío.", orders_shipping_address_len: "La dirección admite máximo 500 caracteres.", orders_customer_name_len: "El cliente admite máximo 200 caracteres.", orders_notes_len: "Las notas admiten máximo 2000 caracteres.",
   orders_erp_order_ref_len: "La remisión admite máximo 60 caracteres.", order_lines_quantity_max: "La cantidad es demasiado grande.",
-  order_lines_unit_price_max: "El precio es demasiado grande.", profiles_full_name_len: "El nombre admite máximo 120 caracteres." };
+  order_lines_unit_price_max: "El precio es demasiado grande.",
+  quotes_shipping_address_required: "Escribe la dirección de envío.", quotes_shipping_address_len: "La dirección admite máximo 500 caracteres.", quotes_customer_name_len: "El cliente admite máximo 200 caracteres.", quotes_notes_len: "Las notas admiten máximo 2000 caracteres.",
+  quote_lines_quantity_max: "La cantidad es demasiado grande.", quote_lines_unit_price_max: "El precio es demasiado grande.", profiles_full_name_len: "El nombre admite máximo 120 caracteres." };
 const friendly = (m) => { m = String(m ?? ""); const k = Object.keys(LIMIT_ES).find(k => m.includes(k)); return k ? LIMIT_ES[k] : m; };
 function toast(msg, ms = 2600) { msg = friendly(msg); const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
 const nameOf = (id) => profilesById[id]?.full_name || profilesById[id]?.email || (id ? id.slice(0, 8) : "");
@@ -423,7 +493,7 @@ async function loadProfiles() {
   const { data } = await sb.from("profiles").select("*").order("full_name");
   (data || []).forEach(p => profilesById[p.id] = p);
   if (me.is_admin) {
-    $("qSales").innerHTML = '<option value="">Todos</option>' + (data || []).map(p => `<option value="${p.id}">${esc(p.full_name || p.email)}</option>`).join("");
+    $("qSales").innerHTML = $("cSales").innerHTML = '<option value="">Todos</option>' + (data || []).map(p => `<option value="${p.id}">${esc(p.full_name || p.email)}</option>`).join("");
     const cur = $("viewAs").value;
     $("viewAs").innerHTML = '<option value="">Vista: Administrador</option>' + (data || []).filter(p => p.active && !p.is_admin)
       .map(p => `<option value="${p.id}">Ver como: ${esc(p.full_name || p.email)}</option>`).join("");
@@ -433,18 +503,27 @@ async function loadProfiles() {
 
 // ---------------------------------------------------------------- tabs
 function showTab(name) {
-  if (name === "new" && !entryAllowed()) name = "list";
+  // the order-entry switch only covers orders; quotes can still be captured
+  if (name === "new" && formKind !== "quote" && !entryAllowed()) name = "list";
   document.querySelectorAll(".tab").forEach(s => s.classList.add("hidden"));
   $("tab-" + name).classList.remove("hidden");
-  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name || (name === "detail" && b.dataset.tab === "list")));
+  const navTab = name === "detail" ? "list" : name === "qdetail" ? "quotes" : (name === "new" && formKind === "quote") ? "newquote" : name;
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === navTab));
   if (name === "list") searchOrders();
+  if (name === "quotes") searchQuotes();
   if (name === "audit") searchAudit();
   if (name === "users") loadUsers();
 }
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
-  if (b.dataset.tab === "new" && editing) resetForm();
-  showTab(b.dataset.tab);
+  const t = b.dataset.tab;
+  if (t === "new" || t === "newquote") return openForm(t === "newquote" ? "quote" : "order");
+  showTab(t);
 });
+// Switching between "Nuevo pedido" and "Nueva cotización" keeps what was typed in a new form
+function openForm(kind) {
+  if (editing) resetForm(kind); else setFormKind(kind);
+  showTab("new");
+}
 
 // ---------------------------------------------------------------- order form
 function lineRow(l = {}) {
@@ -567,11 +646,20 @@ function recalc() {
   $("fIva").textContent = money(iva(sum));
   $("fTotal").textContent = money(sum + iva(sum));
 }
-function resetForm() {
+function setFormKind(kind) {
+  formKind = kind;
+  const q = kind === "quote";
+  document.querySelectorAll(".quote-only").forEach(el => el.classList.toggle("hidden", !q));
+  $("fDateLbl").textContent = q ? "Fecha de la cotización" : "Fecha del pedido";
+  $("saveBtn").textContent = q ? "Guardar cotización" : "Guardar pedido";
+  if (!editing) $("formTitle").textContent = q ? "Nueva cotización" : "Nuevo pedido";
+}
+function resetForm(kind = formKind) {
   editing = null;
-  $("formTitle").textContent = "Nuevo pedido";
+  setFormKind(kind);
   $("formStatus").innerHTML = "";
   $("fDate").value = today();
+  $("fValid").value = "";
   $("fCustomer").value = "";
   $("fNotes").value = "";
   $("fDelivery").value = "RECOGE"; $("fAddress").value = ""; $("fAddrBox").classList.add("hidden");
@@ -582,10 +670,15 @@ function resetForm() {
   $("cancelEditBtn").textContent = "Limpiar";
   recalc();
 }
-$("cancelEditBtn").onclick = () => { const wasEditing = editing; resetForm(); if (wasEditing) openOrder(wasEditing.id); };
+$("cancelEditBtn").onclick = () => {
+  const wasEditing = editing, kind = formKind;
+  resetForm();
+  if (wasEditing) kind === "quote" ? openQuote(wasEditing.id) : openOrder(wasEditing.id);
+};
 
 function startEdit(o) {
   editing = { id: o.id, order_no: o.order_no };
+  setFormKind("order");
   $("formTitle").textContent = `Editar pedido #${o.order_no}`;
   $("formStatus").innerHTML = '<span class="pill wait">Editando — cada cambio queda registrado</span>';
   $("fDate").value = o.order_date;
@@ -596,6 +689,25 @@ function startEdit(o) {
   $("fSales").value = o.salesperson_name;
   $("linesBody").innerHTML = "";
   o.lines.forEach(l => $("linesBody").appendChild(lineRow(l)));
+  $("cancelEditBtn").textContent = "Cancelar edición";
+  $("formErr").textContent = "";
+  recalc();
+  showTab("new");
+}
+function startQuoteEdit(c) {
+  editing = { id: c.id, quote_no: c.quote_no };
+  setFormKind("quote");
+  $("formTitle").textContent = `Editar cotización #${c.quote_no}`;
+  $("formStatus").innerHTML = '<span class="pill wait">Editando — cada cambio queda registrado</span>';
+  $("fDate").value = c.quote_date;
+  $("fValid").value = c.valid_until || "";
+  $("fDelivery").value = c.delivery_method || "RECOGE"; $("fAddress").value = c.shipping_address || "";
+  $("fAddrBox").classList.toggle("hidden", $("fDelivery").value !== "ENVIO");
+  $("fCustomer").value = c.customer_name;
+  $("fNotes").value = c.notes || "";
+  $("fSales").value = c.salesperson_name;
+  $("linesBody").innerHTML = "";
+  c.lines.forEach(l => $("linesBody").appendChild(lineRow(l)));
   $("cancelEditBtn").textContent = "Cancelar edición";
   $("formErr").textContent = "";
   recalc();
@@ -626,6 +738,19 @@ $("saveBtn").onclick = async () => {
   const delivery = $("fDelivery").value, address = $("fAddress").value.trim();
   if (delivery === "ENVIO" && !address) { $("fAddress").focus(); return $("formErr").textContent = "Escribe la dirección de envío."; }
   $("saveBtn").disabled = true;
+  if (formKind === "quote") {
+    const { data, error } = await sb.rpc("save_quote", {
+      p_quote: { id: editing?.id || null, quote_date: $("fDate").value, valid_until: $("fValid").value, customer_name: customer, notes: $("fNotes").value,
+        delivery_method: delivery, shipping_address: delivery === "ENVIO" ? address : null },
+      p_lines: lines,
+    });
+    $("saveBtn").disabled = false;
+    if (error) return $("formErr").textContent = friendly(error.message);
+    const { data: c } = await sb.from("quotes").select("quote_no").eq("id", data).single();
+    toast(editing ? `Cotización #${c?.quote_no} actualizada` : `Cotización #${c?.quote_no} guardada`);
+    resetForm();
+    return openQuote(data);
+  }
   const { data, error } = await sb.rpc("save_order", {
     p_order: { id: editing?.id || null, order_date: $("fDate").value, customer_name: customer, notes: $("fNotes").value,
       delivery_method: delivery, shipping_address: delivery === "ENVIO" ? address : null },
@@ -772,6 +897,13 @@ async function openOrder(id) {
   $("dErpCard").classList.toggle("hidden", !!o.deleted_at || !(adminUI() || o.salesperson_id === uidUI()));
   showTab("detail");
   loadOrderAudit(o.id);
+  const { data: src } = await sb.from("quotes").select("id, quote_no").eq("converted_order_id", o.id).maybeSingle();
+  if (src && current?.id === o.id) {
+    const d = document.createElement("div");
+    d.innerHTML = `<label>Desde cotización</label><div><a href="#" data-q="${src.id}">Cotización #${src.quote_no}</a></div>`;
+    d.querySelector("a").onclick = (e) => { e.preventDefault(); openQuote(src.id); };
+    $("dHead").appendChild(d);
+  }
 }
 $("dBack").onclick = () => showTab("list");
 function printLines(o) {
@@ -784,8 +916,11 @@ function printLines(o) {
   // columns: # 2, SKU 14, Descripción 22, Cantidad 7 + Unidad 6, Precio 11, Importe 12 (+6 spaces = 80)
   const row = (a, b, c, d, e, f, g) => [R(a, 2), L(b, 14), L(c, 22), R(d, 7), L(e, 6), R(f, 11), R(g, 12)].join(" ");
   const out = [];
-  out.push(both(`PEDIDO #${o.order_no}`, `FECHA: ${o.order_date}`));
-  if (o.deleted_at) out.push(both("", "*** CANCELADO ***"));
+  if (o.quote_no != null) {
+    out.push(both(`COTIZACION #${o.quote_no}`, `FECHA: ${o.quote_date}`));
+    if (o.valid_until) out.push(both("", `VIGENTE HASTA: ${o.valid_until}`));
+  } else out.push(both(`PEDIDO #${o.order_no}`, `FECHA: ${o.order_date}`));
+  if (o.deleted_at) out.push(both("", o.quote_no != null ? "*** CANCELADA ***" : "*** CANCELADO ***"));
   if (o.erp_entered) out.push(both("", `REMISION SAI: ${o.erp_order_ref || "capturado"}`));
   out.push(eq);
   wrap(`CLIENTE:  ${o.customer_name}`, W).forEach(x => out.push(x));
@@ -819,14 +954,15 @@ $("dPrint").onclick = () => {
 };
 // Plain ASCII text (no accents), CRLF line ends and a form feed at the end, for the Epson's
 // built-in font through the Windows "Generic / Text Only" driver.
-$("dPrintTxt").onclick = () => {
+function downloadPrintTxt(lines, name) {
   const ascii = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "?");
-  const text = printLines(current).map(ascii).join("\r\n") + "\r\n\f";
+  const text = lines.map(ascii).join("\r\n") + "\r\n\f";
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  a.download = `pedido-${current.order_no}.txt`; a.click();
+  a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+}
+$("dPrintTxt").onclick = () => downloadPrintTxt(printLines(current), `pedido-${current.order_no}.txt`);
 $("dEdit").onclick = () => startEdit(current);
 $("dDelete").onclick = async () => {
   if (previewBlock()) return;
@@ -855,27 +991,147 @@ $("dUnmarkErp").onclick = async () => {
   toast("Marca de ERP quitada"); openOrder(current.id);
 };
 
-const ACTION_ES = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Eliminación", RESTORE: "Restauración", ERP_ENTERED: "Capturado en ERP", ERP_UNMARKED: "Marca de ERP quitada" };
-const FIELD_ES = { delivery_method: "entrega", shipping_address: "dirección de envío", customer_name: "cliente", order_date: "fecha", notes: "notas", product: "descripción", product_code: "SKU", quantity: "cantidad", unit: "unidad", unit_price: "precio", line_no: "partida", erp_order_ref: "núm. ERP", erp_entered: "capturado", salesperson_id: "vendedor", salesperson_name: "vendedor", deleted_at: "eliminado" };
+const ACTION_ES = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Eliminación", RESTORE: "Restauración", ERP_ENTERED: "Capturado en ERP", ERP_UNMARKED: "Marca de ERP quitada", CONVERTED: "Cotización convertida" };
+const TABLE_ES = { orders: "pedido", order_lines: "partida", quotes: "cotización", quote_lines: "partida de cotización" };
+const FIELD_ES = { delivery_method: "entrega", shipping_address: "dirección de envío", customer_name: "cliente", order_date: "fecha", notes: "notas", product: "descripción", product_code: "SKU", quantity: "cantidad", unit: "unidad", unit_price: "precio", line_no: "partida", erp_order_ref: "núm. ERP", erp_entered: "capturado", salesperson_id: "vendedor", salesperson_name: "vendedor", deleted_at: "eliminado", quote_date: "fecha", valid_until: "vigencia" };
 function describeChange(a) {
+  if (a.action === "CONVERTED") return `Convirtió la cotización #${a.quote_no} en el pedido #${a.order_no ?? ""}`;
   if (a.action === "INSERT") {
     if (a.table_name === "orders") return `Creó el pedido para <b>${esc(a.new_data.customer_name)}</b>`;
+    if (a.table_name === "quotes") return `Creó la cotización para <b>${esc(a.new_data.customer_name)}</b>`;
     const n = a.new_data; return `Agregó la partida ${n.line_no}: ${esc(n.product)} — ${qtyFmt(n.quantity)} ${esc(n.unit)} @ ${money(n.unit_price)}`;
   }
-  if (a.action === "DELETE") return a.table_name === "orders" ? "Eliminó el pedido" : `Quitó la partida: ${esc(a.old_data.product)}`;
-  if (a.action === "RESTORE") return "Restauró el pedido";
+  if (a.action === "DELETE") return a.table_name === "orders" ? "Eliminó el pedido" : a.table_name === "quotes" ? "Eliminó la cotización" : `Quitó la partida: ${esc(a.old_data.product)}`;
+  if (a.action === "RESTORE") return a.table_name === "quotes" ? "Restauró la cotización" : "Restauró el pedido";
   if (a.action === "ERP_ENTERED") return `Marcó como capturado en ERP${a.new_data.erp_order_ref ? " (remisión SAI " + esc(a.new_data.erp_order_ref) + ")" : ""}`;
   if (a.action === "ERP_UNMARKED") return "Quitó la marca de ERP";
-  const skip = new Set(["line_total", "updated_at", "updated_by", "deleted_by", "erp_entered_at", "erp_entered_by"]);
-  const prefix = a.table_name === "order_lines" ? `Partida ${a.new_data.line_no}: ` : "";
+  const skip = new Set(["line_total", "updated_at", "updated_by", "deleted_by", "erp_entered_at", "erp_entered_by", "converted_at", "converted_by", "converted_order_id"]);
+  const prefix = a.table_name.endsWith("_lines") ? `Partida ${a.new_data.line_no}: ` : "";
   return prefix + (a.changed_fields || []).filter(f => !skip.has(f))
     .map(f => `${FIELD_ES[f] || f} <code>${esc(a.old_data[f])}</code> → <code>${esc(a.new_data[f])}</code>`).join(", ");
 }
-async function loadOrderAudit(orderId) {
-  const { data, error } = await sb.from("audit_log").select("*").eq("order_id", orderId).order("id");
-  if (error) return $("dAudit").textContent = error.message;
-  $("dAudit").innerHTML = data.map(a => `<div class="audit-entry"><span class="muted">${fmtTs(a.changed_at)} · ${esc(a.changed_by_email || nameOf(a.changed_by))}</span><br>${describeChange(a)}</div>`).join("") || '<p class="muted">Sin historial.</p>';
+async function loadOrderAudit(orderId) { return renderAudit("dAudit", "order_id", orderId); }
+async function loadQuoteAudit(quoteId) { return renderAudit("qAudit", "quote_id", quoteId); }
+async function renderAudit(el, col, id) {
+  const { data, error } = await sb.from("audit_log").select("*").eq(col, id).order("id");
+  if (error) return $(el).textContent = error.message;
+  $(el).innerHTML = data.map(a => `<div class="audit-entry"><span class="muted">${fmtTs(a.changed_at)} · ${esc(a.changed_by_email || nameOf(a.changed_by))}</span><br>${describeChange(a)}</div>`).join("") || '<p class="muted">Sin historial.</p>';
 }
+const auditDoc = (a) => a.order_no != null ? `Pedido #${a.order_no}` : a.quote_no != null ? `Cot. #${a.quote_no}` : "";
+
+// ---------------------------------------------------------------- quotes
+const QUOTE_SELECT = "*, quote_lines(*), converted:orders(order_no)";
+const withLines = (c) => ({ ...c, lines: (c.quote_lines || []).filter(l => !l.deleted_at).sort((a, b) => a.line_no - b.line_no) });
+let lastQuotes = [];
+async function fetchQuotes() {
+  let q = sb.from("quotes").select(QUOTE_SELECT).order("quote_no", { ascending: false }).limit(5000);
+  if ($("cFrom").value) q = q.gte("quote_date", $("cFrom").value);
+  if ($("cTo").value) q = q.lte("quote_date", $("cTo").value);
+  if ($("cState").value === "open") q = q.is("converted_order_id", null);
+  if ($("cState").value === "converted") q = q.not("converted_order_id", "is", null);
+  if (viewAs) q = q.eq("salesperson_id", viewAs.id);
+  else if (me.is_admin && $("cSales").value) q = q.eq("salesperson_id", $("cSales").value);
+  const del = adminUI() ? $("cDel").value : "no";
+  if (del === "no") q = q.is("deleted_at", null);
+  if (del === "only") q = q.not("deleted_at", "is", null);
+  const { data, error } = await q;
+  if (error) { toast(error.message); return []; }
+  let rows = data.map(withLines);
+  const text = $("cText").value.trim().toLowerCase();
+  if (text) rows = rows.filter(c =>
+    String(c.quote_no) === text.replace(/^#/, "") ||
+    c.customer_name.toLowerCase().includes(text) ||
+    c.lines.some(l => l.product.toLowerCase().includes(text) || (l.product_code || "").toLowerCase().includes(text)));
+  return rows;
+}
+function quotePill(c) {
+  if (c.deleted_at) return '<span class="pill del">Eliminada</span>';
+  if (c.converted_order_id) return `<span class="pill ok">Pedido #${c.converted?.order_no ?? ""}</span>`;
+  if (c.valid_until && c.valid_until < today()) return '<span class="pill del">Vencida</span>';
+  return '<span class="pill wait">Abierta</span>';
+}
+async function searchQuotes() {
+  $("quotesBody").innerHTML = '<tr><td colspan="10" class="muted">Cargando…</td></tr>';
+  lastQuotes = await fetchQuotes();
+  $("cCount").textContent = `${lastQuotes.length} cotización(es) · subtotal ${money(lastQuotes.reduce((s, c) => s + orderTotal(c), 0))} · total c/IVA ${money(lastQuotes.reduce((s, c) => s + orderTotalIva(c), 0))}`;
+  $("quotesBody").innerHTML = lastQuotes.map(c => `
+    <tr class="click" data-id="${c.id}">
+      <td><b>#${c.quote_no}</b></td><td>${esc(c.quote_date)}</td><td>${esc(c.valid_until || "")}</td><td>${esc(c.customer_name)}</td><td>${esc(c.salesperson_name)}</td>
+      <td class="num">${c.lines.length}</td><td class="num">${money(orderTotal(c))}</td><td class="num">${money(orderTotalIva(c))}</td>
+      <td>${quotePill(c)}</td><td class="muted">${fmtTs(c.updated_at)}</td>
+    </tr>`).join("") || '<tr><td colspan="10" class="muted">Ninguna cotización coincide.</td></tr>';
+  $("quotesBody").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => openQuote(tr.dataset.id));
+}
+$("cSearch").onclick = searchQuotes;
+$("cText").onkeydown = (e) => { if (e.key === "Enter") searchQuotes(); };
+$("cNew").onclick = () => openForm("quote");
+
+async function openQuote(id) {
+  const { data, error } = await sb.from("quotes").select(QUOTE_SELECT).eq("id", id).single();
+  if (error) return toast(error.message);
+  const c = withLines(data);
+  currentQuote = c;
+  $("qTitle").innerHTML = `Cotización #${c.quote_no} ${quotePill(c)}`;
+  $("qHead").innerHTML = [
+    ["Fecha", c.quote_date], ["Vigente hasta", c.valid_until || "—"], ["Cliente", c.customer_name], ["Vendedor", c.salesperson_name],
+    ["Entrega", c.delivery_method === "ENVIO" ? "Envío" : "Cliente recoge"],
+    ...(c.delivery_method === "ENVIO" ? [["Dirección de envío", c.shipping_address]] : []),
+    ["Subtotal", money(orderTotal(c))], ["IVA (16%)", money(iva(orderTotal(c)))], ["Total c/IVA", money(orderTotalIva(c))],
+    ["Creada", `${fmtTs(c.created_at)} por ${nameOf(c.created_by)}`], ["Último cambio", `${fmtTs(c.updated_at)} por ${nameOf(c.updated_by)}`],
+    ...(c.converted_order_id ? [["Convertida en pedido", `${fmtTs(c.converted_at)} por ${nameOf(c.converted_by)}`]] : []),
+  ].map(([k, v]) => `<div><label>${k}</label><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join("");
+  $("qLines").innerHTML = c.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
+  $("qNotes").textContent = c.notes ? "Notas: " + c.notes : "";
+  const mine = adminUI() || c.salesperson_id === uidUI();
+  const canEdit = !c.deleted_at && !c.converted_order_id && mine;
+  $("qEdit").classList.toggle("hidden", !canEdit);
+  $("qDelete").classList.toggle("hidden", !(mine && !c.deleted_at && (!c.converted_order_id || adminUI())));
+  $("qRestore").classList.toggle("hidden", !(adminUI() && c.deleted_at));
+  $("qConvCard").classList.toggle("hidden", !!c.deleted_at || !(mine || c.converted_order_id));
+  $("qConvert").classList.toggle("hidden", !canEdit || !entryAllowed());
+  $("qOpenOrder").classList.toggle("hidden", !c.converted_order_id);
+  $("qOpenOrder").textContent = `Ver pedido #${c.converted?.order_no ?? ""}`;
+  $("qConvText").textContent = c.converted_order_id
+    ? `Esta cotización ya se convirtió en el pedido #${c.converted?.order_no ?? ""} y no se puede modificar.`
+    : !entryAllowed() ? "La captura de pedidos está desactivada, así que por ahora no se puede convertir en pedido."
+    : "Crea un pedido nuevo con fecha de hoy, el mismo cliente, entrega, partidas y precios. Después puedes editar el pedido si algo cambió.";
+  showTab("qdetail");
+  loadQuoteAudit(c.id);
+}
+$("qBack").onclick = () => showTab("quotes");
+$("qEdit").onclick = () => startQuoteEdit(currentQuote);
+$("qOpenOrder").onclick = () => openOrder(currentQuote.converted_order_id);
+$("qPrint").onclick = () => {
+  $("printSheet").innerHTML = `<pre>${esc(printLines(currentQuote).join("\n"))}</pre>`;
+  window.print();
+};
+$("qPrintTxt").onclick = () => downloadPrintTxt(printLines(currentQuote), `cotizacion-${currentQuote.quote_no}.txt`);
+$("qConvert").onclick = async () => {
+  if (previewBlock()) return;
+  const c = currentQuote;
+  if (!confirm(`¿Convertir la cotización #${c.quote_no} en pedido?\n\nSe crea un pedido con fecha de hoy y las mismas partidas y precios. La cotización queda bloqueada.`)) return;
+  $("qConvert").disabled = true;
+  const { data, error } = await sb.rpc("convert_quote", { p_quote_id: c.id });
+  $("qConvert").disabled = false;
+  if (error) return toast(error.message, 5000);
+  const { data: o } = await sb.from("orders").select("order_no").eq("id", data).single();
+  toast(`Cotización #${c.quote_no} convertida en el pedido #${o?.order_no ?? ""}`);
+  openOrder(data);
+};
+$("qDelete").onclick = async () => {
+  if (previewBlock()) return;
+  if (!confirm(`¿Eliminar la cotización #${currentQuote.quote_no}? Queda en la bitácora y un administrador puede restaurarla.`)) return;
+  const { error } = await sb.from("quotes").update({ deleted_at: new Date().toISOString() }).eq("id", currentQuote.id);
+  if (error) return toast(error.message);
+  toast(`Cotización #${currentQuote.quote_no} eliminada`);
+  showTab("quotes");
+};
+$("qRestore").onclick = async () => {
+  if (previewBlock()) return;
+  const { error } = await sb.from("quotes").update({ deleted_at: null }).eq("id", currentQuote.id);
+  if (error) return toast(error.message);
+  toast("Restaurada"); openQuote(currentQuote.id);
+};
 
 // ---------------------------------------------------------------- audit tab (admin)
 let lastAudit = [];
@@ -892,16 +1148,16 @@ async function fetchAudit() {
 async function searchAudit() {
   lastAudit = await fetchAudit();
   $("aCount").textContent = `${lastAudit.length} registro${lastAudit.length === 1 ? "" : "s"}`;
-  $("aBody").innerHTML = lastAudit.map(a => `<tr class="click" data-id="${a.order_id}"><td class="muted" style="white-space:nowrap">${fmtTs(a.changed_at)}</td><td>${esc(a.changed_by_email || nameOf(a.changed_by))}</td><td>#${a.order_no ?? ""}</td><td>${a.table_name === "orders" ? "pedido" : "partida"}</td><td>${ACTION_ES[a.action] || a.action}</td><td>${describeChange(a)}</td></tr>`).join("")
+  $("aBody").innerHTML = lastAudit.map(a => `<tr class="click" data-id="${a.order_id || ""}" data-q="${a.quote_id || ""}"><td class="muted" style="white-space:nowrap">${fmtTs(a.changed_at)}</td><td>${esc(a.changed_by_email || nameOf(a.changed_by))}</td><td style="white-space:nowrap">${auditDoc(a)}</td><td>${TABLE_ES[a.table_name] || a.table_name}</td><td>${ACTION_ES[a.action] || a.action}</td><td>${describeChange(a)}</td></tr>`).join("")
     || '<tr><td colspan="6" class="muted">Sin registros.</td></tr>';
-  $("aBody").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => openOrder(tr.dataset.id));
+  $("aBody").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => tr.dataset.id ? openOrder(tr.dataset.id) : openQuote(tr.dataset.q));
 }
 $("aSearch").onclick = searchAudit;
 $("aCsv").onclick = async () => {
   const rows = await fetchAudit();
   download(`audit-log-${stamp()}.csv`, csv(rows, [
     ["audit_id", a => a.id], ["changed_at", a => a.changed_at], ["changed_by", a => a.changed_by_email || a.changed_by],
-    ["order_no", a => a.order_no], ["table", a => a.table_name], ["record_id", a => a.record_id], ["action", a => a.action],
+    ["order_no", a => a.order_no], ["quote_no", a => a.quote_no], ["table", a => a.table_name], ["record_id", a => a.record_id], ["action", a => a.action],
     ["changed_fields", a => (a.changed_fields || []).join(" ")], ["old_data", a => a.old_data ? JSON.stringify(a.old_data) : ""],
     ["new_data", a => a.new_data ? JSON.stringify(a.new_data) : ""],
   ]));
