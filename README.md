@@ -3,7 +3,7 @@
 - Supabase project: `order-system` (ref `lvqovzjzaqeblgeamxkq`, us-west-1, AT org)
 - Front end: `index.html` (single static file, already configured with the project URL and publishable key)
 - Edge function: `admin-users` (admins create users / set passwords)
-- Migrations: `supabase/migrations/` (applied in order). `0014_quotes.sql` (quotes) is not applied to the live database yet.
+- Migrations: `supabase/migrations/` (applied in order). `0015_quotes.sql` (quotes) is not applied to the live database yet.
 
 ## Rules enforced in the database
 - Salespeople see and edit only their own orders, until an admin marks the order "entered in ERP".

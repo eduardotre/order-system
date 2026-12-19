@@ -503,7 +503,8 @@ async function loadProfiles() {
 
 // ---------------------------------------------------------------- tabs
 function showTab(name) {
-  if (name === "new" && !entryAllowed()) name = "list";
+  // the order-entry switch only covers orders; quotes can still be captured
+  if (name === "new" && formKind !== "quote" && !entryAllowed()) name = "list";
   document.querySelectorAll(".tab").forEach(s => s.classList.add("hidden"));
   $("tab-" + name).classList.remove("hidden");
   const navTab = name === "detail" ? "list" : name === "qdetail" ? "quotes" : (name === "new" && formKind === "quote") ? "newquote" : name;
@@ -1087,12 +1088,13 @@ async function openQuote(id) {
   $("qDelete").classList.toggle("hidden", !(mine && !c.deleted_at && (!c.converted_order_id || adminUI())));
   $("qRestore").classList.toggle("hidden", !(adminUI() && c.deleted_at));
   $("qConvCard").classList.toggle("hidden", !!c.deleted_at || !(mine || c.converted_order_id));
-  $("qConvert").classList.toggle("hidden", !canEdit);
+  $("qConvert").classList.toggle("hidden", !canEdit || !entryAllowed());
   $("qOpenOrder").classList.toggle("hidden", !c.converted_order_id);
   $("qOpenOrder").textContent = `Ver pedido #${c.converted?.order_no ?? ""}`;
   $("qConvText").textContent = c.converted_order_id
     ? `Esta cotización ya se convirtió en el pedido #${c.converted?.order_no ?? ""} y no se puede modificar.`
-    : "Crea un pedido nuevo con fecha de hoy, el mismo cliente, partidas y precios. Después puedes editar el pedido si algo cambió.";
+    : !entryAllowed() ? "La captura de pedidos está desactivada, así que por ahora no se puede convertir en pedido."
+    : "Crea un pedido nuevo con fecha de hoy, el mismo cliente, entrega, partidas y precios. Después puedes editar el pedido si algo cambió.";
   showTab("qdetail");
   loadQuoteAudit(c.id);
 }
