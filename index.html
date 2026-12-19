@@ -51,7 +51,7 @@
   #skuMenu div b { display:inline-block; min-width:150px; }
   #skuMenu div.on, #skuMenu div:hover { background:#e8effc; }
   #skuMenu .none { color:var(--muted); cursor:default; }
-  #previewBanner.hidden { display:none !important; }
+  #previewBanner.hidden, #offBanner.hidden { display:none !important; }
   #printSheet { display:none; }
   @media print {
     body { background:#fff; }
@@ -99,7 +99,7 @@
   <header>
     <h1>Sistema de Pedidos</h1>
     <nav id="nav">
-      <button data-tab="new">Nuevo pedido</button>
+      <button data-tab="new" id="navNew">Nuevo pedido</button>
       <button data-tab="list">Pedidos</button>
       <button data-tab="audit" class="admin-only">Bitácora</button>
       <button data-tab="users" class="admin-only">Usuarios</button>
@@ -110,6 +110,7 @@
     <button class="btn small" id="pwBtn">Cambiar contraseña</button>
     <button class="btn small" id="logoutBtn">Salir</button>
   </header>
+  <div id="offBanner" class="hidden" style="background:#fde8e8; color:#8a1c1c; padding:8px 16px; border-bottom:1px solid #f3b4b4; font-weight:600"></div>
   <div id="previewBanner" class="hidden" style="background:#fff1dc; color:#7a3e00; padding:8px 16px; border-bottom:1px solid #f3d19c; display:flex; gap:12px; align-items:center; flex-wrap:wrap">
     <span id="previewText"></span>
     <button class="btn small" id="previewExit">Salir de la vista previa</button>
@@ -245,6 +246,11 @@
     <!-- ======== USERS ======== -->
     <section id="tab-users" class="tab hidden">
       <div class="card">
+        <h2>Captura de pedidos</h2>
+        <p class="muted">Úsala solo mientras el ERP esté caído. Desactivada, los vendedores pueden ver e imprimir sus pedidos y marcarlos como capturados en ERP, pero no pueden crear, editar ni eliminar pedidos. Los administradores no tienen restricción.</p>
+        <div class="row"><span id="ordersState"></span><button class="btn" id="ordersToggle"></button><span id="ordersStateWhen" class="muted"></span></div>
+      </div>
+      <div class="card">
         <h2>Lista de productos</h2>
         <p class="muted">Sube un archivo de Excel o CSV con las columnas <b>cve_prod</b> (clave) y <b>desc_prod</b> (descripción); <b>cse_prod</b> y <b>uni_med</b> son opcionales. Los precios se ignoran. Las claves existentes se actualizan y las nuevas se agregan.</p>
         <div class="row"><input id="pFile" type="file" accept=".xlsx,.xls,.csv" style="max-width:320px"><button class="btn primary" id="pImport">Importar</button><span id="pCount" class="muted"></span><span id="pErr" class="err"></span></div>
@@ -297,6 +303,37 @@ const friendly = (m) => { m = String(m ?? ""); const k = Object.keys(LIMIT_ES).f
 function toast(msg, ms = 2600) { msg = friendly(msg); const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
 const nameOf = (id) => profilesById[id]?.full_name || profilesById[id]?.email || (id ? id.slice(0, 8) : "");
 
+// ---------------------------------------------------------------- order entry on/off (admin switch)
+let ordersOn = true, ordersSetting = null;
+const entryAllowed = () => ordersOn || adminUI();
+async function loadOrdersSetting() {
+  const { data } = await sb.from("app_settings").select("*").eq("key", "orders_enabled").maybeSingle();
+  ordersSetting = data || null;
+  ordersOn = data ? data.value !== false : true;
+  applyOrdersSetting();
+}
+function applyOrdersSetting() {
+  $("navNew").classList.toggle("hidden", !entryAllowed());
+  $("offBanner").classList.toggle("hidden", ordersOn);
+  $("offBanner").textContent = adminUI()
+    ? "La captura de pedidos está DESACTIVADA para los vendedores. Actívala en Usuarios → Captura de pedidos."
+    : "La captura de pedidos está desactivada. Captura los pedidos en el ERP. Aquí puedes consultar e imprimir tus pedidos anteriores.";
+  if ($("ordersState")) {
+    $("ordersState").innerHTML = ordersOn ? '<span class="pill ok">Activada</span>' : '<span class="pill del">Desactivada</span>';
+    $("ordersToggle").textContent = ordersOn ? "Desactivar captura" : "Activar captura";
+    $("ordersStateWhen").textContent = ordersSetting?.updated_by ? `Último cambio ${fmtTs(ordersSetting.updated_at)} por ${nameOf(ordersSetting.updated_by)}` : "";
+  }
+}
+$("ordersToggle").onclick = async () => {
+  if (previewBlock()) return;
+  const next = !ordersOn;
+  if (!confirm(next ? "¿Activar la captura de pedidos para los vendedores?" : "¿Desactivar la captura de pedidos? Los vendedores ya no podrán crear ni editar pedidos.")) return;
+  const { error } = await sb.from("app_settings").update({ value: next }).eq("key", "orders_enabled");
+  if (error) return toast(error.message);
+  await loadOrdersSetting();
+  toast(next ? "Captura de pedidos activada" : "Captura de pedidos desactivada");
+};
+
 // ---------------------------------------------------------------- auth
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
@@ -313,14 +350,16 @@ async function boot() {
   applyView();
   await loadProfiles();
   await loadProducts();
+  await loadOrdersSetting();
   resetForm();
-  showTab("new");
+  showTab(entryAllowed() ? "new" : "list");
 }
 function applyView() {
   const who = viewAs ? viewAs : me;
   $("whoami").textContent = viewAs ? "" : `${me.full_name || me.email}${me.is_admin ? " (admin.)" : ""}`;
   document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !adminUI()));
   $("previewBanner").classList.toggle("hidden", !viewAs);
+  if (typeof applyOrdersSetting === "function" && me) applyOrdersSetting();
   $("previewText").innerHTML = viewAs ? `Vista previa como <b>${esc(who.full_name || who.email)}</b> (vendedor). Solo lectura: no se guarda nada.` : "";
 }
 function showLogin(msg = "") {
@@ -394,6 +433,7 @@ async function loadProfiles() {
 
 // ---------------------------------------------------------------- tabs
 function showTab(name) {
+  if (name === "new" && !entryAllowed()) name = "list";
   document.querySelectorAll(".tab").forEach(s => s.classList.add("hidden"));
   $("tab-" + name).classList.remove("hidden");
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name || (name === "detail" && b.dataset.tab === "list")));
@@ -722,7 +762,7 @@ async function openOrder(id) {
   ].map(([k, v]) => `<div><label>${k}</label><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join("");
   $("dLines").innerHTML = o.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
   $("dNotes").textContent = o.notes ? "Notas: " + o.notes : "";
-  const canEdit = !o.deleted_at && (adminUI() || (!o.erp_entered && o.salesperson_id === uidUI()));
+  const canEdit = !o.deleted_at && (adminUI() || (ordersOn && !o.erp_entered && o.salesperson_id === uidUI()));
   $("dEdit").classList.toggle("hidden", !canEdit);
   $("dDelete").classList.toggle("hidden", !canEdit);
   $("dRestore").classList.toggle("hidden", !(adminUI() && o.deleted_at));
