@@ -13,6 +13,8 @@ create table public.quotes (
   salesperson_id     uuid not null default auth.uid() references public.profiles(id),
   salesperson_name   text not null default '',
   notes              text not null default '',
+  delivery_method    text not null default 'RECOGE',
+  shipping_address   text,
   converted_order_id uuid unique references public.orders(id),
   converted_at       timestamptz,
   converted_by       uuid references public.profiles(id),
@@ -23,6 +25,13 @@ create table public.quotes (
   deleted_at         timestamptz,
   deleted_by         uuid references public.profiles(id)
 );
+alter table public.quotes
+  add constraint quotes_delivery_method_check check (delivery_method in ('RECOGE', 'ENVIO')),
+  add constraint quotes_shipping_address_len check (length(coalesce(shipping_address, '')) <= 500),
+  add constraint quotes_shipping_address_required check (delivery_method <> 'ENVIO' or length(coalesce(shipping_address, '')) > 0),
+  add constraint quotes_customer_name_len check (length(customer_name) <= 200),
+  add constraint quotes_notes_len check (length(coalesce(notes, '')) <= 2000),
+  add constraint quotes_salesperson_name_len check (length(coalesce(salesperson_name, '')) <= 120);
 create index on public.quotes (quote_date);
 create index on public.quotes (salesperson_id);
 alter table public.quotes enable row level security;
@@ -44,6 +53,10 @@ create table public.quote_lines (
   deleted_at   timestamptz,
   deleted_by   uuid references public.profiles(id)
 );
+alter table public.quote_lines
+  add constraint quote_lines_quantity_max check (quantity <= 10000000),
+  add constraint quote_lines_unit_price_max check (unit_price <= 100000000),
+  add constraint quote_lines_product_len check (length(product) <= 300);
 create index on public.quote_lines (quote_id);
 alter table public.quote_lines enable row level security;
 
@@ -78,6 +91,27 @@ create trigger quotes_no_truncate before truncate on public.quotes
   for each statement execute function private.block_hard_delete();
 create trigger quote_lines_no_truncate before truncate on public.quote_lines
   for each statement execute function private.block_hard_delete();
+
+-- ---------------------------------------------------------------- input cleanup (same as orders, 0011/0012)
+create or replace function private.sanitize_quote() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.customer_name := private.clean_line(new.customer_name);
+  new.notes := private.clean_multiline(new.notes);
+  new.delivery_method := upper(coalesce(nullif(btrim(new.delivery_method), ''), 'RECOGE'));
+  new.shipping_address := case when new.delivery_method = 'ENVIO'
+    then nullif(private.clean_multiline(new.shipping_address), '') else null end;
+  if not private.is_admin() or coalesce(new.salesperson_name, '') = '' then
+    select full_name into new.salesperson_name from public.profiles where id = new.salesperson_id;
+  end if;
+  new.salesperson_name := private.clean_line(new.salesperson_name);
+  return new;
+end $$;
+-- before-triggers fire in name order: *_sanitize runs before *_stamp
+create trigger quotes_sanitize before insert or update on public.quotes
+  for each row execute function private.sanitize_quote();
+create trigger quote_lines_sanitize before insert or update on public.quote_lines
+  for each row execute function private.sanitize_line();
 
 -- ---------------------------------------------------------------- stamp who/when
 create or replace function private.stamp_quote_row() returns trigger
@@ -122,6 +156,7 @@ begin
       -- a converted quote is frozen; only an admin may still delete or restore it
       new.quote_date := old.quote_date; new.valid_until := old.valid_until;
       new.customer_name := old.customer_name; new.notes := old.notes;
+      new.delivery_method := old.delivery_method; new.shipping_address := old.shipping_address;
       new.salesperson_id := old.salesperson_id; new.salesperson_name := old.salesperson_name;
       new.converted_order_id := old.converted_order_id;
       new.converted_at := old.converted_at; new.converted_by := old.converted_by;
@@ -201,7 +236,7 @@ create trigger quote_lines_audit after insert or update on public.quote_lines
   for each row execute function private.write_quote_audit();
 
 -- ---------------------------------------------------------------- save_quote RPC
--- p_quote: {id?, quote_date, valid_until, customer_name, notes}
+-- p_quote: {id?, quote_date, valid_until, customer_name, notes, delivery_method, shipping_address}
 -- p_lines: [{id?, product_code, quantity, unit, unit_price}] in display order.
 create or replace function public.save_quote(p_quote jsonb, p_lines jsonb)
 returns uuid language plpgsql security invoker set search_path = '' as $$
@@ -221,10 +256,11 @@ begin
   end if;
 
   if v_id is null then
-    insert into public.quotes (quote_date, valid_until, customer_name, notes)
+    insert into public.quotes (quote_date, valid_until, customer_name, notes, delivery_method, shipping_address)
     values (coalesce(nullif(p_quote->>'quote_date','')::date, current_date),
             nullif(p_quote->>'valid_until','')::date,
-            trim(p_quote->>'customer_name'), coalesce(p_quote->>'notes',''))
+            trim(p_quote->>'customer_name'), coalesce(p_quote->>'notes',''),
+            coalesce(nullif(p_quote->>'delivery_method',''), 'RECOGE'), p_quote->>'shipping_address')
     returning id into v_id;
   else
     if exists (select 1 from public.quotes where id = v_id and converted_order_id is not null) then
@@ -234,7 +270,9 @@ begin
       quote_date = coalesce(nullif(p_quote->>'quote_date','')::date, quote_date),
       valid_until = nullif(p_quote->>'valid_until','')::date,
       customer_name = trim(p_quote->>'customer_name'),
-      notes = coalesce(p_quote->>'notes','')
+      notes = coalesce(p_quote->>'notes',''),
+      delivery_method = coalesce(nullif(p_quote->>'delivery_method',''), 'RECOGE'),
+      shipping_address = p_quote->>'shipping_address'
     where id = v_id and deleted_at is null;
     get diagnostics v_rows = row_count;
     if v_rows = 0 then raise exception 'Cotización no encontrada'; end if;
@@ -298,6 +336,7 @@ begin
 
   v_order := public.save_order(
     jsonb_build_object('order_date', current_date, 'customer_name', q.customer_name,
+                       'delivery_method', q.delivery_method, 'shipping_address', q.shipping_address,
                        'notes', concat_ws(E'\n', nullif(q.notes, ''), 'Cotización #' || q.quote_no)),
     v_lines);
 

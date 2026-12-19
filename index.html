@@ -56,13 +56,14 @@
   @media print {
     body { background:#fff; }
     body > *:not(#printSheet) { display:none !important; }
-    #printSheet { display:block; font-size:12px; color:#000; }
-    #printSheet h1 { font-size:20px; margin:0 0 4px; }
-    #printSheet table { margin-top:12px; }
-    #printSheet th, #printSheet td { border-bottom:1px solid #999; padding:5px 6px; }
-    #printSheet .totals { margin-top:10px; margin-left:auto; width:260px; }
-    #printSheet .totals td { border:0; padding:2px 6px; }
-    @page { margin:14mm; }
+    /* Plain-text layout for dot-matrix printers (Epson FX): 80 columns of bold Courier 11pt (about 7.3in wide)
+       on 8.5" paper, solid black, no shading or rules so the printer doesn't render graphics. */
+    #printSheet { display:block; color:#000; }
+    /* Font size follows the printable width (100vw = page width when printing), so all 80 columns
+       always fit whatever paper the printer driver uses; capped at 12pt. Lucida Console (Windows) has
+       thick, even strokes that survive dot-matrix printing better than Courier's thin lines. */
+    #printSheet pre { font-family:"Lucida Console", Consolas, "Courier New", monospace; font-size:min(12pt, calc(100vw / 80 / 0.61 * 0.94)); font-weight:bold; line-height:1.3; letter-spacing:0; -webkit-font-smoothing:none; text-rendering:optimizeLegibility; margin:0; color:#000; white-space:pre; }
+    @page { margin: 0.3in; }
   }
   @media (max-width: 700px) {
     .lines thead { display:none; }
@@ -127,8 +128,10 @@
         <div class="grid">
           <div><label id="fDateLbl">Fecha del pedido</label><input id="fDate" type="date"></div>
           <div class="quote-only hidden"><label>Vigente hasta</label><input id="fValid" type="date"></div>
-          <div style="grid-column: span 2"><label>Cliente *</label><input id="fCustomer" placeholder="Nombre o cuenta del cliente"></div>
+          <div style="grid-column: span 2"><label>Cliente *</label><input id="fCustomer" maxlength="200" placeholder="Nombre o cuenta del cliente"></div>
           <div><label>Vendedor</label><input id="fSales" disabled></div>
+          <div><label>Entrega *</label><select id="fDelivery"><option value="RECOGE">Cliente recoge</option><option value="ENVIO">Envío</option></select></div>
+          <div id="fAddrBox" class="hidden" style="grid-column: span 3"><label>Dirección de envío *</label><textarea id="fAddress" maxlength="500" rows="2" placeholder="Calle y número, colonia, ciudad, C.P., referencias"></textarea></div>
         </div>
         <h3>Partidas</h3>
         <p id="noProducts" class="err hidden">La lista de productos está vacía. Un administrador debe importarla: Usuarios → Lista de productos → elegir el archivo de Excel → Importar.</p>
@@ -142,7 +145,7 @@
           <button class="btn" id="addLineBtn">+ Agregar partida</button>
           <div style="text-align:right; line-height:1.7">Subtotal: <b id="fSub">0.00</b><br>IVA (16%): <b id="fIva">0.00</b><br>Total: <span class="tot" id="fTotal">0.00</span></div>
         </div>
-        <div style="margin-top:12px"><label>Notas</label><textarea id="fNotes" placeholder="Entrega, condiciones, orden de compra, lo que necesite el ERP"></textarea></div>
+        <div style="margin-top:12px"><label>Notas</label><textarea id="fNotes" maxlength="2000" placeholder="Entrega, condiciones, orden de compra, lo que necesite el ERP"></textarea></div>
         <div class="row" style="margin-top:14px">
           <button class="btn primary" id="saveBtn">Guardar pedido</button>
           <button class="btn" id="cancelEditBtn">Limpiar</button>
@@ -190,6 +193,7 @@
           <div class="row">
             <button class="btn" id="dBack">← Volver a la lista</button>
             <button class="btn" id="dPrint">Imprimir</button>
+            <button class="btn" id="dPrintTxt" title="Archivo de texto para imprimir con la fuente propia de la Epson (controlador Genérico / Solo texto)">Texto para Epson (.txt)</button>
             <button class="btn" id="dEdit">Editar</button>
             <button class="btn danger" id="dDelete">Eliminar</button>
             <button class="btn admin-only" id="dRestore">Restaurar</button>
@@ -204,7 +208,7 @@
         <div class="card" id="dErpCard" style="background:#f8fafc; margin:12px 0 0">
           <h3 style="margin-top:0">Captura en ERP</h3>
           <div class="row">
-            <div style="flex:1; min-width:200px"><label>Número de remisión en SAI</label><input id="dErpRef" placeholder="Remisión asignada en SAI"></div>
+            <div style="flex:1; min-width:200px"><label>Número de remisión en SAI</label><input id="dErpRef" maxlength="60" placeholder="Remisión asignada en SAI"></div>
             <button class="btn primary" id="dMarkErp" style="align-self:flex-end">Marcar como capturado</button>
             <button class="btn" id="dUnmarkErp" style="align-self:flex-end">Quitar marca de ERP</button>
           </div>
@@ -252,6 +256,7 @@
           <div class="row">
             <button class="btn" id="qBack">← Volver a la lista</button>
             <button class="btn" id="qPrint">Imprimir</button>
+            <button class="btn" id="qPrintTxt" title="Archivo de texto para imprimir con la fuente propia de la Epson (controlador Genérico / Solo texto)">Texto para Epson (.txt)</button>
             <button class="btn" id="qEdit">Editar</button>
             <button class="btn danger" id="qDelete">Eliminar</button>
             <button class="btn admin-only" id="qRestore">Restaurar</button>
@@ -313,8 +318,8 @@
       <div class="card">
         <h2>Agregar vendedor</h2>
         <div class="grid">
-          <div><label>Nombre completo</label><input id="uName"></div>
-          <div><label>Correo</label><input id="uEmail" type="email"></div>
+          <div><label>Nombre completo</label><input id="uName" maxlength="120"></div>
+          <div><label>Correo</label><input id="uEmail" type="email" maxlength="254"></div>
           <div><label>Contraseña (mín. 8 caracteres)</label><input id="uPass" type="text"></div>
           <div><label>Rol</label><select id="uRole"><option value="0">Vendedor</option><option value="1">Administrador</option></select></div>
         </div>
@@ -353,7 +358,13 @@ const money = (n) => Number(n || 0).toLocaleString("es-MX", { minimumFractionDig
 const qtyFmt = (n) => Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: 4 });
 const fmtTs = (t) => t ? new Date(t).toLocaleString("es-MX") : "";
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
+const LIMIT_ES = { orders_shipping_address_required: "Escribe la dirección de envío.", orders_shipping_address_len: "La dirección admite máximo 500 caracteres.", orders_customer_name_len: "El cliente admite máximo 200 caracteres.", orders_notes_len: "Las notas admiten máximo 2000 caracteres.",
+  orders_erp_order_ref_len: "La remisión admite máximo 60 caracteres.", order_lines_quantity_max: "La cantidad es demasiado grande.",
+  order_lines_unit_price_max: "El precio es demasiado grande.",
+  quotes_shipping_address_required: "Escribe la dirección de envío.", quotes_shipping_address_len: "La dirección admite máximo 500 caracteres.", quotes_customer_name_len: "El cliente admite máximo 200 caracteres.", quotes_notes_len: "Las notas admiten máximo 2000 caracteres.",
+  quote_lines_quantity_max: "La cantidad es demasiado grande.", quote_lines_unit_price_max: "El precio es demasiado grande.", profiles_full_name_len: "El nombre admite máximo 120 caracteres." };
+const friendly = (m) => { m = String(m ?? ""); const k = Object.keys(LIMIT_ES).find(k => m.includes(k)); return k ? LIMIT_ES[k] : m; };
+function toast(msg, ms = 2600) { msg = friendly(msg); const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", ms); }
 const nameOf = (id) => profilesById[id]?.full_name || profilesById[id]?.email || (id ? id.slice(0, 8) : "");
 
 // ---------------------------------------------------------------- auth
@@ -481,9 +492,9 @@ function lineRow(l = {}) {
     <td class="muted ln"></td>
     <td class="c-sku"><input class="product" placeholder="SKU" autocomplete="off" spellcheck="false" value="${esc(l.product_code || "")}"></td>
     <td class="c-desc desc">${esc(l.product_code ? (productsByCode[l.product_code]?.name ?? l.product) : (l.product ? l.product + " (re-pick SKU)" : ""))}</td>
-    <td class="c-qty"><input class="quantity" type="number" step="any" min="0" inputmode="decimal" placeholder="Qty" value="${l.quantity ?? ""}" style="text-align:right"></td>
+    <td class="c-qty"><input class="quantity" type="number" step="any" min="0" max="10000000" inputmode="decimal" placeholder="Qty" value="${l.quantity ?? ""}" style="text-align:right"></td>
     <td class="c-unit"><select class="unit">${["KGS","PIEZAS"].map(u => `<option${(l.unit || "PIEZAS") === u ? " selected" : ""}>${u}</option>`).join("")}</select></td>
-    <td class="c-price"><input class="unit_price" type="number" step="any" min="0" inputmode="decimal" placeholder="Price" value="${l.unit_price ?? ""}" style="text-align:right"></td>
+    <td class="c-price"><input class="unit_price" type="number" step="any" min="0" max="100000000" inputmode="decimal" placeholder="Price" value="${l.unit_price ?? ""}" style="text-align:right"></td>
     <td class="c-tot num total"></td>
     <td class="c-x"><button class="btn small danger" title="Remove line">✕</button></td>`;
   tr.querySelector("button").onclick = () => { tr.remove(); if (!$("linesBody").children.length) $("linesBody").appendChild(lineRow()); recalc(); };
@@ -580,6 +591,7 @@ $("skuMenu").addEventListener("mousedown", (e) => {
 
 function addLine() { const tr = lineRow(); $("linesBody").appendChild(tr); recalc(); tr.querySelector(".product").focus(); }
 $("addLineBtn").onclick = addLine;
+$("fDelivery").onchange = () => { const env = $("fDelivery").value === "ENVIO"; $("fAddrBox").classList.toggle("hidden", !env); if (env) $("fAddress").focus(); };
 function recalc() {
   let sum = 0;
   [...$("linesBody").children].forEach((tr, i) => {
@@ -609,6 +621,7 @@ function resetForm(kind = formKind) {
   $("fValid").value = "";
   $("fCustomer").value = "";
   $("fNotes").value = "";
+  $("fDelivery").value = "RECOGE"; $("fAddress").value = ""; $("fAddrBox").classList.add("hidden");
   $("fSales").value = viewAs ? (viewAs.full_name || viewAs.email) : (me.full_name || me.email);
   $("formErr").textContent = "";
   $("linesBody").innerHTML = "";
@@ -630,6 +643,8 @@ function startEdit(o) {
   $("fDate").value = o.order_date;
   $("fCustomer").value = o.customer_name;
   $("fNotes").value = o.notes || "";
+  $("fDelivery").value = o.delivery_method || "RECOGE"; $("fAddress").value = o.shipping_address || "";
+  $("fAddrBox").classList.toggle("hidden", $("fDelivery").value !== "ENVIO");
   $("fSales").value = o.salesperson_name;
   $("linesBody").innerHTML = "";
   o.lines.forEach(l => $("linesBody").appendChild(lineRow(l)));
@@ -645,6 +660,8 @@ function startQuoteEdit(c) {
   $("formStatus").innerHTML = '<span class="pill wait">Editando — cada cambio queda registrado</span>';
   $("fDate").value = c.quote_date;
   $("fValid").value = c.valid_until || "";
+  $("fDelivery").value = c.delivery_method || "RECOGE"; $("fAddress").value = c.shipping_address || "";
+  $("fAddrBox").classList.toggle("hidden", $("fDelivery").value !== "ENVIO");
   $("fCustomer").value = c.customer_name;
   $("fNotes").value = c.notes || "";
   $("fSales").value = c.salesperson_name;
@@ -677,25 +694,29 @@ $("saveBtn").onclick = async () => {
     lines.push({ id: tr.dataset.id || null, product_code, quantity, unit, unit_price });
   }
   if (!lines.length) return $("formErr").textContent = "Agrega al menos una partida.";
+  const delivery = $("fDelivery").value, address = $("fAddress").value.trim();
+  if (delivery === "ENVIO" && !address) { $("fAddress").focus(); return $("formErr").textContent = "Escribe la dirección de envío."; }
   $("saveBtn").disabled = true;
   if (formKind === "quote") {
     const { data, error } = await sb.rpc("save_quote", {
-      p_quote: { id: editing?.id || null, quote_date: $("fDate").value, valid_until: $("fValid").value, customer_name: customer, notes: $("fNotes").value },
+      p_quote: { id: editing?.id || null, quote_date: $("fDate").value, valid_until: $("fValid").value, customer_name: customer, notes: $("fNotes").value,
+        delivery_method: delivery, shipping_address: delivery === "ENVIO" ? address : null },
       p_lines: lines,
     });
     $("saveBtn").disabled = false;
-    if (error) return $("formErr").textContent = error.message;
+    if (error) return $("formErr").textContent = friendly(error.message);
     const { data: c } = await sb.from("quotes").select("quote_no").eq("id", data).single();
     toast(editing ? `Cotización #${c?.quote_no} actualizada` : `Cotización #${c?.quote_no} guardada`);
     resetForm();
     return openQuote(data);
   }
   const { data, error } = await sb.rpc("save_order", {
-    p_order: { id: editing?.id || null, order_date: $("fDate").value, customer_name: customer, notes: $("fNotes").value },
+    p_order: { id: editing?.id || null, order_date: $("fDate").value, customer_name: customer, notes: $("fNotes").value,
+      delivery_method: delivery, shipping_address: delivery === "ENVIO" ? address : null },
     p_lines: lines,
   });
   $("saveBtn").disabled = false;
-  if (error) return $("formErr").textContent = error.message;
+  if (error) return $("formErr").textContent = friendly(error.message);
   const { data: o } = await sb.from("orders").select("order_no").eq("id", data).single();
   toast(editing ? `Pedido #${o?.order_no} actualizado` : `Pedido #${o?.order_no} guardado`);
   resetForm();
@@ -753,7 +774,8 @@ $("qText").onkeydown = (e) => { if (e.key === "Enter") searchOrders(); };
 
 // ---------------------------------------------------------------- CSV
 function csv(rows, cols) {
-  const cell = (v) => { v = v == null ? "" : String(v); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  // Prefix text that a spreadsheet would run as a formula (=, +, -, @, tab, CR) with an apostrophe
+  const cell = (v) => { v = v == null ? "" : String(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   return [cols.map(c => cell(c[0])).join(","), ...rows.map(r => cols.map(c => cell(c[1](r))).join(","))].join("\r\n");
 }
 function download(name, text) {
@@ -767,7 +789,8 @@ $("csvOrdersBtn").onclick = async () => {
   download(`orders-${stamp()}.csv`, csv(rows, [
     ["order_no", o => o.order_no], ["order_date", o => o.order_date], ["customer", o => o.customer_name],
     ["salesperson", o => o.salesperson_name], ["line_count", o => o.lines.length], ["subtotal", o => orderTotal(o).toFixed(2)], ["iva_16", o => iva(orderTotal(o)).toFixed(2)], ["total_with_iva", o => orderTotalIva(o).toFixed(2)],
-    ["notes", o => o.notes], ["erp_entered", o => o.erp_entered ? "yes" : "no"], ["erp_order_ref", o => o.erp_order_ref],
+    ["notes", o => o.notes], ["delivery", o => o.delivery_method], ["shipping_address", o => o.shipping_address],
+    ["erp_entered", o => o.erp_entered ? "yes" : "no"], ["erp_order_ref", o => o.erp_order_ref],
     ["erp_entered_at", o => o.erp_entered_at], ["deleted", o => o.deleted_at ? "yes" : "no"],
     ["created_at", o => o.created_at], ["created_by", o => nameOf(o.created_by)], ["updated_at", o => o.updated_at], ["updated_by", o => nameOf(o.updated_by)],
     ["order_id", o => o.id],
@@ -780,7 +803,7 @@ $("csvLinesBtn").onclick = async () => {
     ["salesperson", r => r.o.salesperson_name], ["line_no", r => r.l.line_no], ["product_code", r => r.l.product_code], ["product", r => r.l.product],
     ["quantity", r => r.l.quantity], ["unit", r => r.l.unit], ["unit_price", r => r.l.unit_price], ["line_total", r => r.l.line_total],
     ["order_subtotal", r => orderTotal(r.o).toFixed(2)], ["order_iva_16", r => iva(orderTotal(r.o)).toFixed(2)], ["order_total_with_iva", r => orderTotalIva(r.o).toFixed(2)],
-    ["order_notes", r => r.o.notes], ["erp_entered", r => r.o.erp_entered ? "yes" : "no"], ["erp_order_ref", r => r.o.erp_order_ref],
+    ["order_notes", r => r.o.notes], ["delivery", r => r.o.delivery_method], ["shipping_address", r => r.o.shipping_address], ["erp_entered", r => r.o.erp_entered ? "yes" : "no"], ["erp_order_ref", r => r.o.erp_order_ref],
     ["deleted", r => r.o.deleted_at ? "yes" : "no"], ["order_id", r => r.o.id], ["line_id", r => r.l.id],
   ]));
 };
@@ -797,6 +820,7 @@ $("csvSaiBtn").onclick = async () => {
   const rows = all.map(o => ({ ...o, lines: (o.order_lines || []).filter(l => !l.deleted_at) }));
   download(`pedidos-remision-sai-${stamp()}.csv`, csv(rows, [
     ["Pedido", o => o.order_no], ["Fecha", o => o.order_date], ["Cliente", o => o.customer_name], ["Vendedor", o => o.salesperson_name],
+    ["Entrega", o => o.delivery_method === "ENVIO" ? "Envío" : "Cliente recoge"], ["Dirección de envío", o => o.shipping_address],
     ["Partidas", o => o.lines.length], ["Subtotal", o => orderTotal(o).toFixed(2)], ["IVA 16%", o => iva(orderTotal(o)).toFixed(2)], ["Total c/IVA", o => orderTotalIva(o).toFixed(2)],
     ["Capturado en SAI", o => o.erp_entered ? "Sí" : "No"], ["Número de remisión en SAI", o => o.erp_order_ref],
     ["Fecha de captura", o => o.erp_entered_at ? fmtTs(o.erp_entered_at) : ""], ["Capturó", o => o.erp_entered_by ? nameOf(o.erp_entered_by) : ""],
@@ -814,10 +838,12 @@ async function openOrder(id) {
   $("dTitle").innerHTML = `Pedido #${o.order_no} ${statusPill(o)}`;
   $("dHead").innerHTML = [
     ["Fecha", o.order_date], ["Cliente", o.customer_name], ["Vendedor", o.salesperson_name],
+    ["Entrega", o.delivery_method === "ENVIO" ? "Envío" : "Cliente recoge"],
+    ...(o.delivery_method === "ENVIO" ? [["Dirección de envío", o.shipping_address]] : []),
     ["Subtotal", money(orderTotal(o))], ["IVA (16%)", money(iva(orderTotal(o)))], ["Total c/IVA", money(orderTotalIva(o))], ["Creado", `${fmtTs(o.created_at)} por ${nameOf(o.created_by)}`],
     ["Último cambio", `${fmtTs(o.updated_at)} por ${nameOf(o.updated_by)}`],
     ...(o.erp_entered ? [["Capturado en ERP", `${fmtTs(o.erp_entered_at)} por ${nameOf(o.erp_entered_by)}`]] : []),
-  ].map(([k, v]) => `<div><label>${k}</label><div>${esc(v)}</div></div>`).join("");
+  ].map(([k, v]) => `<div><label>${k}</label><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join("");
   $("dLines").innerHTML = o.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
   $("dNotes").textContent = o.notes ? "Notas: " + o.notes : "";
   const canEdit = !o.deleted_at && (adminUI() || (!o.erp_entered && o.salesperson_id === uidUI()));
@@ -839,32 +865,63 @@ async function openOrder(id) {
   }
 }
 $("dBack").onclick = () => showTab("list");
-$("dPrint").onclick = () => {
-  const o = current;
-  printSheet(o, `Pedido #${o.order_no}`, `Fecha: ${esc(o.order_date)}`,
-    `${o.deleted_at ? "<b>CANCELADO</b><br>" : ""}${o.erp_entered ? `Remisión SAI: ${esc(o.erp_order_ref || "capturado")}` : ""}`);
-};
-function printSheet(o, title, leftHtml, rightHtml) {
-  const sub = orderTotal(o);
-  $("printSheet").innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:flex-start">
-      <div><h1>${esc(title)}</h1><div>${leftHtml}</div></div>
-      <div style="text-align:right">${rightHtml}</div>
-    </div>
-    <div style="margin-top:10px"><b>Cliente:</b> ${esc(o.customer_name)}<br><b>Vendedor:</b> ${esc(o.salesperson_name)}</div>
-    <table>
-      <thead><tr><th>#</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>Unidad</th><th class="num">Precio unit.</th><th class="num">Importe</th></tr></thead>
-      <tbody>${o.lines.map(l => `<tr><td>${l.line_no}</td><td>${esc(l.product_code || "")}</td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("")}</tbody>
-    </table>
-    <table class="totals">
-      <tr><td>Subtotal</td><td class="num">${money(sub)}</td></tr>
-      <tr><td>IVA (16%)</td><td class="num">${money(iva(sub))}</td></tr>
-      <tr><td><b>Total</b></td><td class="num"><b>${money(orderTotalIva(o))}</b></td></tr>
-    </table>
-    ${o.notes ? `<p style="white-space:pre-wrap; margin-top:14px"><b>Notas:</b> ${esc(o.notes)}</p>` : ""}
-    <p style="margin-top:24px; color:#555; font-size:10px">Impreso ${new Date().toLocaleString("es-MX")} · ${esc(me.full_name || me.email)}</p>`;
-  window.print();
+function printLines(o) {
+  const sub = orderTotal(o), W = 80;
+  const L = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(0, n) : t + " ".repeat(n - t.length); };
+  const R = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(-n) : " ".repeat(n - t.length) + t; };
+  const wrap = (t, n) => { const out = []; let cur = ""; for (const w of String(t ?? "").split(/\s+/)) { if ((cur + " " + w).trim().length > n) { if (cur) out.push(cur); cur = w.slice(0, n); } else cur = (cur + " " + w).trim(); } if (cur) out.push(cur); return out.length ? out : [""]; };
+  const both = (a, b) => a + " ".repeat(Math.max(1, W - a.length - b.length)) + b;
+  const eq = "=".repeat(W), dash = "-".repeat(W);
+  // columns: # 2, SKU 14, Descripción 22, Cantidad 7 + Unidad 6, Precio 11, Importe 12 (+6 spaces = 80)
+  const row = (a, b, c, d, e, f, g) => [R(a, 2), L(b, 14), L(c, 22), R(d, 7), L(e, 6), R(f, 11), R(g, 12)].join(" ");
+  const out = [];
+  if (o.quote_no != null) {
+    out.push(both(`COTIZACION #${o.quote_no}`, `FECHA: ${o.quote_date}`));
+    if (o.valid_until) out.push(both("", `VIGENTE HASTA: ${o.valid_until}`));
+  } else out.push(both(`PEDIDO #${o.order_no}`, `FECHA: ${o.order_date}`));
+  if (o.deleted_at) out.push(both("", o.quote_no != null ? "*** CANCELADA ***" : "*** CANCELADO ***"));
+  if (o.erp_entered) out.push(both("", `REMISION SAI: ${o.erp_order_ref || "capturado"}`));
+  out.push(eq);
+  wrap(`CLIENTE:  ${o.customer_name}`, W).forEach(x => out.push(x));
+  out.push(`VENDEDOR: ${o.salesperson_name || nameOf(o.salesperson_id)}`);
+  if (o.delivery_method === "ENVIO") {
+    out.push("ENTREGA:   ENVIO");
+    String(o.shipping_address || "").split(/\n/).flatMap(p => wrap(p, W - 11)).forEach((x, i) => out.push((i ? " ".repeat(11) : "DIRECCION: ") + x));
+  } else out.push("ENTREGA:   CLIENTE RECOGE");
+  out.push(dash);
+  out.push(row("#", "SKU", "DESCRIPCION", "CANT.", "UNIDAD", "PRECIO", "IMPORTE"));
+  out.push(dash);
+  for (const l of o.lines) {
+    const d = wrap(l.product, 22);
+    out.push(row(l.line_no, l.product_code || "", d[0], qtyFmt(l.quantity), l.unit, money(l.unit_price), money(l.line_total)));
+    d.slice(1).forEach(x => out.push(row("", "", x, "", "", "", "")));
+  }
+  out.push(dash);
+  const tot = (k, v) => R(k, W - 16) + R(v, 16);
+  out.push(tot("SUBTOTAL:", money(sub)));
+  out.push(tot("IVA 16%:", money(iva(sub))));
+  out.push(tot("TOTAL:", money(orderTotalIva(o))));
+  out.push(eq);
+  if (o.notes) { out.push("NOTAS:"); String(o.notes).split(/\r?\n/).forEach(p => wrap(p, W).forEach(x => out.push(x))); out.push(""); }
+  out.push("");
+  out.push(`Impreso ${new Date().toLocaleString("es-MX")} - ${me.full_name || me.email}`);
+  return out;
 }
+$("dPrint").onclick = () => {
+  $("printSheet").innerHTML = `<pre>${esc(printLines(current).join("\n"))}</pre>`;
+  window.print();
+};
+// Plain ASCII text (no accents), CRLF line ends and a form feed at the end, for the Epson's
+// built-in font through the Windows "Generic / Text Only" driver.
+function downloadPrintTxt(lines, name) {
+  const ascii = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, "?");
+  const text = lines.map(ascii).join("\r\n") + "\r\n\f";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("dPrintTxt").onclick = () => downloadPrintTxt(printLines(current), `pedido-${current.order_no}.txt`);
 $("dEdit").onclick = () => startEdit(current);
 $("dDelete").onclick = async () => {
   if (previewBlock()) return;
@@ -895,7 +952,7 @@ $("dUnmarkErp").onclick = async () => {
 
 const ACTION_ES = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Eliminación", RESTORE: "Restauración", ERP_ENTERED: "Capturado en ERP", ERP_UNMARKED: "Marca de ERP quitada", CONVERTED: "Cotización convertida" };
 const TABLE_ES = { orders: "pedido", order_lines: "partida", quotes: "cotización", quote_lines: "partida de cotización" };
-const FIELD_ES = { customer_name: "cliente", order_date: "fecha", notes: "notas", product: "descripción", product_code: "SKU", quantity: "cantidad", unit: "unidad", unit_price: "precio", line_no: "partida", erp_order_ref: "núm. ERP", erp_entered: "capturado", salesperson_id: "vendedor", salesperson_name: "vendedor", deleted_at: "eliminado", quote_date: "fecha", valid_until: "vigencia" };
+const FIELD_ES = { delivery_method: "entrega", shipping_address: "dirección de envío", customer_name: "cliente", order_date: "fecha", notes: "notas", product: "descripción", product_code: "SKU", quantity: "cantidad", unit: "unidad", unit_price: "precio", line_no: "partida", erp_order_ref: "núm. ERP", erp_entered: "capturado", salesperson_id: "vendedor", salesperson_name: "vendedor", deleted_at: "eliminado", quote_date: "fecha", valid_until: "vigencia" };
 function describeChange(a) {
   if (a.action === "CONVERTED") return `Convirtió la cotización #${a.quote_no} en el pedido #${a.order_no ?? ""}`;
   if (a.action === "INSERT") {
@@ -976,10 +1033,12 @@ async function openQuote(id) {
   $("qTitle").innerHTML = `Cotización #${c.quote_no} ${quotePill(c)}`;
   $("qHead").innerHTML = [
     ["Fecha", c.quote_date], ["Vigente hasta", c.valid_until || "—"], ["Cliente", c.customer_name], ["Vendedor", c.salesperson_name],
+    ["Entrega", c.delivery_method === "ENVIO" ? "Envío" : "Cliente recoge"],
+    ...(c.delivery_method === "ENVIO" ? [["Dirección de envío", c.shipping_address]] : []),
     ["Subtotal", money(orderTotal(c))], ["IVA (16%)", money(iva(orderTotal(c)))], ["Total c/IVA", money(orderTotalIva(c))],
     ["Creada", `${fmtTs(c.created_at)} por ${nameOf(c.created_by)}`], ["Último cambio", `${fmtTs(c.updated_at)} por ${nameOf(c.updated_by)}`],
     ...(c.converted_order_id ? [["Convertida en pedido", `${fmtTs(c.converted_at)} por ${nameOf(c.converted_by)}`]] : []),
-  ].map(([k, v]) => `<div><label>${k}</label><div>${esc(v)}</div></div>`).join("");
+  ].map(([k, v]) => `<div><label>${k}</label><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join("");
   $("qLines").innerHTML = c.lines.map(l => `<tr><td class="muted">${l.line_no}</td><td><b>${esc(l.product_code || "")}</b></td><td>${esc(l.product)}</td><td class="num">${qtyFmt(l.quantity)}</td><td>${esc(l.unit)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`).join("");
   $("qNotes").textContent = c.notes ? "Notas: " + c.notes : "";
   const mine = adminUI() || c.salesperson_id === uidUI();
@@ -1001,11 +1060,10 @@ $("qBack").onclick = () => showTab("quotes");
 $("qEdit").onclick = () => startQuoteEdit(currentQuote);
 $("qOpenOrder").onclick = () => openOrder(currentQuote.converted_order_id);
 $("qPrint").onclick = () => {
-  const c = currentQuote;
-  printSheet(c, `Cotización #${c.quote_no}`,
-    `Fecha: ${esc(c.quote_date)}${c.valid_until ? `<br>Vigente hasta: ${esc(c.valid_until)}` : ""}`,
-    c.deleted_at ? "<b>CANCELADA</b>" : "");
+  $("printSheet").innerHTML = `<pre>${esc(printLines(currentQuote).join("\n"))}</pre>`;
+  window.print();
 };
+$("qPrintTxt").onclick = () => downloadPrintTxt(printLines(currentQuote), `cotizacion-${currentQuote.quote_no}.txt`);
 $("qConvert").onclick = async () => {
   if (previewBlock()) return;
   const c = currentQuote;
@@ -1106,6 +1164,19 @@ async function callAdmin(body) {
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Could not load " + src)); document.head.appendChild(s); });
 }
+// Prices from the list (columns uni_med, factor1, prec1, unidad1): per KG and per piece
+function priceFrom(o) {
+  const n = (v) => { const x = parseFloat(String(v ?? "").replace(/[$,\s]/g, "")); return isFinite(x) ? x : 0; };
+  const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  const prec = n(o.prec1), factor = n(o.factor1);
+  const uni = String(o.uni_med ?? "").trim().toUpperCase(), alt = String(o.unidad1 ?? "").trim().toUpperCase();
+  let kg = null, pz = null;
+  if (prec > 0) {
+    if (uni === "KGS") { kg = prec; if (alt === "PIEZA" && factor > 0) pz = prec * factor; }
+    else { pz = prec; if (alt === "KGS" && factor > 0) kg = prec / factor; }
+  }
+  return { price_kgs: kg == null ? null : r2(kg), price_piezas: pz == null ? null : r2(pz) };
+}
 $("pImport").onclick = async () => {
   if (previewBlock()) return;
   $("pErr").textContent = "";
@@ -1118,9 +1189,10 @@ $("pImport").onclick = async () => {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
     const norm = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.trim().toLowerCase(), v]));
     const seen = new Map();
+    const hasPrices = rows.length && Object.keys(norm(rows[0])).includes("prec1");
     rows.map(norm).forEach(o => {
       const code = String(o.cve_prod ?? "").trim(), name = String(o.desc_prod ?? "").replace(/\s+/g, " ").trim();
-      if (code && name) seen.set(code, { code, name, category: String(o.cse_prod ?? "").trim(), erp_unit: String(o.uni_med ?? "").trim(), active: true });
+      if (code && name) seen.set(code, { code, name, category: String(o.cse_prod ?? "").trim(), erp_unit: String(o.uni_med ?? "").trim(), active: true, ...(hasPrices ? priceFrom(o) : {}) });
     });
     const list = [...seen.values()];
     if (!list.length) throw new Error("No se encontraron filas con cve_prod y desc_prod.");
@@ -1129,7 +1201,8 @@ $("pImport").onclick = async () => {
       if (error) throw error;
     }
     await loadProducts();
-    toast(`Se importaron ${list.length} productos`);
+    const priced = list.filter(p => p.price_kgs != null || p.price_piezas != null).length;
+    toast(hasPrices ? `Se importaron ${list.length} productos (${priced} con precio)` : `Se importaron ${list.length} productos (sin columna de precios; precios sin cambio)`);
   } catch (e) { $("pErr").textContent = e.message || String(e); }
   $("pImport").disabled = false;
 };
@@ -1139,7 +1212,7 @@ $("uCreate").onclick = async () => {
   $("uCreate").disabled = true;
   const { error } = await callAdmin({ action: "create", full_name: $("uName").value, email: $("uEmail").value, password: $("uPass").value, is_admin: $("uRole").value === "1" });
   $("uCreate").disabled = false;
-  if (error) return $("uErr").textContent = error.message;
+  if (error) return $("uErr").textContent = friendly(error.message);
   toast("Usuario creado");
   ["uName", "uEmail", "uPass"].forEach(i => $(i).value = "");
   loadUsers(); loadProfiles();

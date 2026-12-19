@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
   if (body.action === "set_password") {
     const password = String(body.password ?? "");
     if (!body.user_id || password.length < 8) return json({ error: "user_id and 8+ character password required" }, 400);
-    const { error } = await admin.auth.admin.updateUserById(body.user_id, { password });
+    const { error } = await admin.auth.admin.updateUserById(body.user_id, { password, email_confirm: true });
     if (error) return json({ error: error.message }, 400);
     return json({ ok: true });
   }
